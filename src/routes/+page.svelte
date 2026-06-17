@@ -1,152 +1,296 @@
 <script>
+  // ===================================================================
+  // iconmakeit — the visual icon factory.
+  // ===================================================================
+  //
+  // LEFT  = a big mascot STAGE (the live <Mascot>, reflecting whatever's in
+  //         iconState: character / accessory / theme — or a freshly TRACED PNG).
+  // RIGHT = the scrollable ControlPanel (drop-zone → character → hat → gradient
+  //         → behavior → export). The panel OWNS all state mutation via iconState;
+  //         this page just renders the stage and fulfils the export intents.
+  //
+  // Traced-art plumbing: when a PNG is traced, /api/trace returns a family-contract
+  // SVG string (ids mascot-background / -body-path / -eye-left-path /
+  // -eye-right-path). The <Mascot> renders art via <use href={getCharacterUrl(name)}>,
+  // so we register the contract as a blob URL under a synthetic character name and
+  // point the stage at it. Revoked on swap / unmount.
+
+  import { onDestroy } from "svelte";
+  import { browser } from "$app/environment";
+
+  import ControlPanel from "$lib/components/panel/ControlPanel.svelte";
   import {
     Mascot,
-    getAccessoryNames,
-    getCharacterNames,
-    getAccessory,
-    getCharacterUrl,
+    setTheme as setEngineTheme,
+    CHARACTERS,
   } from "$lib/components/mascot";
-  import { setTheme } from "$lib/components/mascot";
+  import { iconState } from "$lib/iconState";
+  import { copyContractSvg, downloadIconSet } from "$lib/export.js";
+
+  // Synthetic roster slot the traced contract gets registered under.
+  const CUSTOM_KEY = "__traced__";
 
   let mascot;
-  let character = "ghost";
-  let accessory = "none";
-  let theme = "purple";
+  let customUrl = null; // current blob URL for the traced contract (or null)
 
-  const characters = getCharacterNames();
-  const hats = getAccessoryNames();
-  const themes = ["purple", "sunset", "mint", "bubblegum"];
+  // --- stage state pulled from the store -------------------------------------
+  $: contractSvg = $iconState.contractSvg;
+  $: accessory = $iconState.accessory;
+  $: engineTheme = $iconState.theme;
 
-  function pickTheme(t) {
-    theme = t;
-    setTheme(t);
+  // Which character the stage renders: the synthetic traced slot when we have a
+  // contract, otherwise the roster pick.
+  $: stageCharacter = contractSvg ? CUSTOM_KEY : $iconState.character;
+
+  // Keep the live mascot engine's theme in sync with the store. The ControlPanel
+  // mutates iconState.theme; the Mascot recolours off the engine's theme store.
+  $: if (browser && engineTheme) setEngineTheme(engineTheme);
+
+  // Register / refresh the traced contract as a blob URL the Mascot's <use> can
+  // reference, and revoke the previous one. Runs whenever contractSvg changes.
+  $: if (browser) registerCustom(contractSvg);
+
+  function registerCustom(svg) {
+    // Drop the previous blob URL.
+    if (customUrl) {
+      URL.revokeObjectURL(customUrl);
+      customUrl = null;
+      delete CHARACTERS[CUSTOM_KEY];
+    }
+    if (svg) {
+      customUrl = URL.createObjectURL(
+        new Blob([svg], { type: "image/svg+xml" }),
+      );
+      CHARACTERS[CUSTOM_KEY] = customUrl;
+    }
   }
 
-  function label(s) {
-    return s.replace(/-/g, " ");
+  onDestroy(() => {
+    if (customUrl) URL.revokeObjectURL(customUrl);
+    delete CHARACTERS[CUSTOM_KEY];
+  });
+
+  // --- export intents (the panel only signals; the page fulfils) -------------
+  let toast = "";
+  let toastTimer;
+  function flash(msg) {
+    toast = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast = ""), 2600);
+  }
+
+  async function handleCopy(e) {
+    const svg = e.detail?.svg;
+    if (!svg) return flash("Nothing to copy yet — trace a PNG first.");
+    const ok = await copyContractSvg(svg);
+    flash(
+      ok
+        ? "Copied the SVG to your clipboard! 📋"
+        : "Copy didn't take — try again?",
+    );
+  }
+
+  async function handleDownload(e) {
+    const renderSvg = $iconState.renderSvg;
+    const name = $iconState.source?.name?.replace(/\.[^.]+$/, "") || "mascot";
+    if (!renderSvg) return flash("Drop a PNG first to bake an icon set.");
+    flash("Baking your icon set… 🍪");
+    try {
+      await downloadIconSet(renderSvg, name);
+      flash("Icon set downloaded! 🎉");
+    } catch (err) {
+      flash(err?.message || "Export fell over — try again?");
+    }
   }
 </script>
 
 <svelte:head>
-  <title>iconmakeit — dress up a little mascot</title>
+  <title>iconmakeit — make a little guy, ship a whole icon set</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-lg flex-col items-center gap-6 px-6 py-10">
-  <header class="text-center">
-    <h1 class="text-5xl font-black tracking-tight text-primary sm:text-6xl">
-      iconmakeit
-    </h1>
-    <p class="mt-2 text-gray-600">
-      Pick a face. Give it a hat. Paint it. Make a little guy.
-    </p>
-  </header>
+<div class="page">
+  <!-- LEFT: the star of the show -->
+  <main class="stage-wrap">
+    <header class="masthead">
+      <h1 class="title">iconmakeit</h1>
+      <p class="tagline">Drop a drawing. Dress it up. Ship the icon set.</p>
+    </header>
 
-  <!-- The star of the show -->
-  <div class="mascot-stage">
-    <Mascot
-      bind:this={mascot}
-      {character}
-      {accessory}
-      {theme}
-      ariaLabel="Your mascot"
-      on:activate={() => mascot?.pulse()}
-    />
+    <div class="stage">
+      <div class="stage-glow" aria-hidden="true"></div>
+      {#key stageCharacter}
+        <div class="mascot-box">
+          <Mascot
+            bind:this={mascot}
+            character={stageCharacter}
+            {accessory}
+            ariaLabel="Your mascot"
+            on:activate={() => mascot?.pulse()}
+          />
+        </div>
+      {/key}
+    </div>
+
+    <p class="hint">Tap the little guy to make him wiggle.</p>
+  </main>
+
+  <!-- RIGHT: the control panel -->
+  <div class="panel-col">
+    <ControlPanel on:copy={handleCopy} on:download={handleDownload} />
   </div>
+</div>
 
-  <!-- Controls -->
-  <section class="w-full space-y-4">
-    <div class="control">
-      <span class="control-label" id="lbl-character">Character</span>
-      <div class="chips" role="group" aria-labelledby="lbl-character">
-        {#each characters as c}
-          <button
-            class="chip"
-            class:on={character === c}
-            aria-pressed={character === c}
-            on:click={() => (character = c)}
-          >
-            {label(c)}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    <div class="control">
-      <span class="control-label" id="lbl-hat">Hat</span>
-      <div class="chips" role="group" aria-labelledby="lbl-hat">
-        {#each hats as h}
-          <button
-            class="chip"
-            class:on={accessory === h}
-            aria-pressed={accessory === h}
-            on:click={() => (accessory = h)}
-          >
-            {label(h)}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    <div class="control">
-      <span class="control-label" id="lbl-color">Color</span>
-      <div class="chips" role="group" aria-labelledby="lbl-color">
-        {#each themes as t}
-          <button
-            class="chip"
-            class:on={theme === t}
-            aria-pressed={theme === t}
-            on:click={() => pickTheme(t)}
-          >
-            {label(t)}
-          </button>
-        {/each}
-      </div>
-    </div>
-  </section>
-</main>
+{#if toast}
+  <div class="toast" role="status">{toast}</div>
+{/if}
 
 <style>
-  .mascot-stage {
-    width: 220px;
-    height: 220px;
+  .page {
+    display: flex;
+    gap: 1.5rem;
+    min-height: 100dvh;
+    height: 100dvh;
+    padding: 1.5rem;
+    box-sizing: border-box;
+    background:
+      radial-gradient(
+        1200px 600px at 20% 0%,
+        rgba(244, 114, 182, 0.12),
+        transparent 60%
+      ),
+      radial-gradient(
+        1000px 500px at 100% 100%,
+        rgba(147, 51, 234, 0.12),
+        transparent 60%
+      ),
+      #fdf7ff;
   }
 
-  .control {
+  /* LEFT column — the stage */
+  .stage-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 1rem;
   }
-  .control-label {
-    font-size: 0.7rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+
+  .masthead {
+    text-align: center;
+  }
+  .title {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    background: linear-gradient(95deg, #9333ea, #db2777, #f472b6);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .tagline {
+    margin-top: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 600;
     color: #9b8fae;
   }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+
+  .stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(420px, 60vw);
+    aspect-ratio: 1 / 1;
+    border-radius: 2rem;
+    background: rgba(255, 255, 255, 0.55);
+    border: 3px solid rgba(147, 51, 234, 0.12);
+    box-shadow: 0 18px 40px -20px rgba(147, 51, 234, 0.4);
   }
-  .chip {
+  .stage-glow {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba(244, 114, 182, 0.18),
+      transparent 70%
+    );
+    filter: blur(8px);
+    pointer-events: none;
+  }
+  .mascot-box {
+    position: relative;
+    width: 78%;
+    height: 78%;
+  }
+
+  .hint {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #b0a4c0;
+  }
+
+  /* RIGHT column — the panel */
+  .panel-col {
+    flex: 0 0 360px;
+    width: 360px;
+    height: 100%;
+    min-height: 0;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.75rem;
+    transform: translateX(-50%);
+    z-index: 50;
+    padding: 0.7rem 1.2rem;
     border-radius: 999px;
-    border: 2px solid rgba(0, 0, 0, 0.12);
-    background: rgba(255, 255, 255, 0.6);
-    padding: 0.35rem 0.85rem;
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-transform: capitalize;
-    transition:
-      background 0.15s ease,
-      border-color 0.15s ease,
-      transform 0.1s ease;
-  }
-  .chip:hover {
-    transform: translateY(-1px);
-  }
-  .chip.on {
-    background: #9333ea;
-    border-color: #9333ea;
+    background: #2a2233;
     color: #fff;
+    font-size: 0.9rem;
+    font-weight: 700;
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+    animation: pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 8px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+  }
+
+  /* MOBILE: stack the panel under the stage. */
+  @media (max-width: 820px) {
+    .page {
+      flex-direction: column;
+      height: auto;
+      min-height: 100dvh;
+    }
+    .stage-wrap {
+      padding: 0.5rem 0 1rem;
+    }
+    .stage {
+      width: min(320px, 80vw);
+    }
+    .panel-col {
+      flex: 1 1 auto;
+      width: 100%;
+      height: auto;
+      min-height: 0;
+    }
+    /* Let the panel grow naturally instead of internally scrolling on mobile. */
+    .panel-col :global(.panel) {
+      max-height: none;
+      overflow: visible;
+    }
   }
 </style>
