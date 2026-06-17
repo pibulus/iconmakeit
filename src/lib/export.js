@@ -14,6 +14,55 @@
 const IS_BROWSER =
   typeof window !== "undefined" && typeof document !== "undefined";
 
+/**
+ * Bake a gradient into a family-contract SVG to make a standalone render SVG
+ * (cream bg → gradient silhouette → tinted detail → navy body → eyes). Used when
+ * there's no server render — i.e. shape templates, or a traced icon whose gradient
+ * was changed in the UI — so they're exportable too.
+ *
+ * @param {string} contractSvg  the hidden family-contract SVG string
+ * @param {string[]} stops      gradient stops, e.g. ['#a','#b@0.5','#c']
+ * @param {object} opts         { ink = '#1a1730', cream = '#f4f1e4' }
+ * @returns {string} a standalone 1024² render SVG
+ */
+export function contractToRender(contractSvg, stops, opts = {}) {
+  const ink = opts.ink || "#1a1730";
+  const cream = opts.cream || "#f4f1e4";
+  const grab = (id) => {
+    const m = contractSvg.match(
+      new RegExp(`<(?:path|g)[^>]*id="${id}"[\\s\\S]*?(?:/>|</g>)`, ""),
+    );
+    return m ? m[0] : "";
+  };
+  const dOf = (id) => {
+    const m = contractSvg.match(
+      new RegExp(`id="${id}"[^>]*?\\bd="([^"]*)"`, "s"),
+    );
+    return m ? m[1] : "";
+  };
+  const bg = dOf("mascot-background");
+  const stopEls = (stops || ["#c98bff", "#7fd6ff"])
+    .map((s, i, a) => {
+      const [color, off] = String(s).split("@");
+      const offset = off !== undefined ? +off : i / Math.max(1, a.length - 1);
+      return `<stop offset="${offset}" stop-color="${color}"/>`;
+    })
+    .join("");
+  // body + eyes: reuse the contract's own nodes so detail/bevel ride along.
+  const body = grab("mascot-body-path").replace(/fill="[^"]*"/, "") ;
+  const eyeL = `<path d="${dOf("mascot-eye-left-path")}" fill="${ink}"/>`;
+  const eyeR = `<path d="${dOf("mascot-eye-right-path")}" fill="${ink}"/>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">${stopEls}</linearGradient></defs>
+  <rect width="1024" height="1024" fill="${cream}"/>
+  <path d="${bg}" fill="url(#g)"/>
+  ${body}
+  ${eyeL}
+  ${eyeR}
+</svg>`;
+}
+
 /** Slugify a name into something safe for a filename (no extension). */
 function safeName(name, fallback = "mascot") {
   const slug = String(name || "")

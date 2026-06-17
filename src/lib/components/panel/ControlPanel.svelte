@@ -25,6 +25,7 @@
     setSource,
     setTraced,
     setCharacter,
+    setTemplate,
     setAccessory,
     setTheme,
     setBehaviorOverrides,
@@ -38,11 +39,20 @@
     DEFAULT_BEHAVIOR,
   } from "$lib/components/mascot";
   import { iconThemes } from "$lib/mascotThemes";
+  import { getTemplateList, loadTemplateSvg } from "$lib/shapes";
 
   const dispatch = createEventDispatcher();
 
   // --- picker options --------------------------------------------------------
   const characters = getCharacterNames();
+  const templates = getTemplateList(); // [{ value, label, url }]
+
+  // Pick a shape template → load its contract SVG into state (like a traced PNG).
+  async function onTemplate(e) {
+    const name = e.detail;
+    const contractSvg = await loadTemplateSvg(name);
+    if (contractSvg) setTemplate({ name, contractSvg });
+  }
   // Hats: keep the friendly labels from accessories.js (e.g. "No hat").
   const hats = getAccessoryNames().map((name) => ({
     value: name,
@@ -120,6 +130,19 @@
         on:change={(e) => setCharacter(e.detail)}
       />
     </section>
+
+    <!-- 2b. Shape template -->
+    <section class="block">
+      <Picker
+        label="Or start from a shape"
+        options={templates}
+        value={$iconState.template}
+        columns={2}
+        on:change={onTemplate}
+      />
+    </section>
+
+    <div class="rule"></div>
 
     <!-- 3. Hat -->
     <section class="block">

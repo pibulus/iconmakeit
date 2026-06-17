@@ -25,7 +25,19 @@
     CHARACTERS,
   } from "$lib/components/mascot";
   import { iconState } from "$lib/iconState";
-  import { copyContractSvg, downloadIconSet } from "$lib/export.js";
+  import {
+    copyContractSvg,
+    downloadIconSet,
+    contractToRender,
+  } from "$lib/export.js";
+  import { iconThemes } from "$lib/mascotThemes";
+
+  // Map a named theme to gradient stops for baking templates/recoloured icons.
+  function themeStops(name) {
+    const t = iconThemes[name];
+    if (!t) return ["#c98bff", "#7fd6ff"];
+    return [t.start, `${t.mid2}@0.5`, t.end];
+  }
 
   // Synthetic roster slot the traced contract gets registered under.
   const CUSTOM_KEY = "__traced__";
@@ -91,9 +103,21 @@
   }
 
   async function handleDownload(e) {
-    const renderSvg = $iconState.renderSvg;
-    const name = $iconState.source?.name?.replace(/\.[^.]+$/, "") || "mascot";
-    if (!renderSvg) return flash("Drop a PNG first to bake an icon set.");
+    // Prefer a server render (traced PNG); else bake one from the contract + the
+    // current gradient (covers shape templates and recoloured icons).
+    let renderSvg = $iconState.renderSvg;
+    if (!renderSvg && $iconState.contractSvg) {
+      const stops = $iconState.customGradient
+        ? $iconState.customGradient.split(",")
+        : themeStops($iconState.theme);
+      renderSvg = contractToRender($iconState.contractSvg, stops);
+    }
+    const name =
+      $iconState.source?.name?.replace(/\.[^.]+$/, "") ||
+      $iconState.template ||
+      $iconState.character ||
+      "mascot";
+    if (!renderSvg) return flash("Pick a shape or drop a PNG first.");
     flash("Baking your icon set… 🍪");
     try {
       await downloadIconSet(renderSvg, name);

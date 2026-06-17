@@ -33,6 +33,7 @@ export function createInitialState() {
     contractSvg: null, // string | null
     renderSvg: null, // string | null
     character: "ghost",
+    template: null, // shape-template name | null (when started from a template)
     accessory: "none",
     theme: "purple",
     customGradient: null, // '#a,#b@0.5,#c' | null
@@ -61,12 +62,32 @@ export function setSource(source) {
  * character selection so the stage knows to render the custom contract.
  */
 export function setTraced({ contractSvg, renderSvg }) {
-  patchState({ contractSvg, renderSvg });
+  patchState({ contractSvg, renderSvg, template: null });
 }
 
 /** Switch to a built-in roster character (drops any traced custom art). */
 export function setCharacter(character) {
-  patchState({ character, contractSvg: null, renderSvg: null, source: null });
+  patchState({
+    character,
+    contractSvg: null,
+    renderSvg: null,
+    source: null,
+    template: null,
+  });
+}
+
+/**
+ * Start from a shape template: its family-contract SVG becomes the active art
+ * (same slot as a traced PNG), tagged so the UI knows which template is selected.
+ * No renderSvg yet — the stage recolours live; export builds the render on demand.
+ */
+export function setTemplate({ name, contractSvg }) {
+  patchState({
+    template: name,
+    contractSvg,
+    renderSvg: null,
+    source: null,
+  });
 }
 
 export function setAccessory(accessory) {
