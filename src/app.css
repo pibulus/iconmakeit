@@ -9,32 +9,35 @@
    ALL colour usage must reference these variables — no raw hex.
    ============================================================= */
 :root {
-  /* ── Palette ── */
-  --color-purple-deep:    #6b21a8;
-  --color-purple:         #9333ea;
-  --color-purple-mid:     #a855f7;
-  --color-purple-soft:    rgba(147, 51, 234, 0.12);
-  --color-purple-mist:    rgba(147, 51, 234, 0.06);
-  --color-pink:           #db2777;
-  --color-pink-bright:    #f472b6;
-  --color-pink-soft:      rgba(244, 114, 182, 0.18);
-  --color-pink-mist:      rgba(244, 114, 182, 0.08);
-  --color-ink:            #2a2233;
-  --color-ink-muted:      #6b5f7a;
-  --color-ink-faint:      #9b8fae;
-  --color-ink-ghost:      #b0a4c0;
+  /* ── Palette ──
+     Refined "soft orchid" set: a calm violet → muted rose. Less neon than the
+     old hot purple/magenta — elegant + fresh, still warm pastel-punk. */
+  --color-purple-deep:    #5b3fb0;  /* deep iris */
+  --color-purple:         #7c5cdb;  /* soft violet (primary) */
+  --color-purple-mid:     #9d83e6;  /* lighter violet */
+  --color-purple-soft:    rgba(124, 92, 219, 0.12);
+  --color-purple-mist:    rgba(124, 92, 219, 0.06);
+  --color-pink:           #c969a8;  /* muted orchid */
+  --color-pink-bright:    #e29bc9;  /* soft rose */
+  --color-pink-soft:      rgba(226, 155, 201, 0.16);
+  --color-pink-mist:      rgba(226, 155, 201, 0.07);
+  --color-ink:            #2b2440;  /* ink with a violet undertone */
+  --color-ink-muted:      #6a6080;
+  --color-ink-faint:      #9a90ad;
+  --color-ink-ghost:      #b3aac4;
   --color-white:          #ffffff;
-  --color-white-glass:    rgba(255, 255, 255, 0.55);
-  --color-white-solid:    rgba(255, 255, 255, 0.92);
-  --color-success:        #15803d;
-  --color-error:          #b91c1c;
-  --color-pink-dark:      #9d174d;
-  --color-lavender-pale:  #f0ebf8;
-  --color-slider-track:   linear-gradient(90deg, #ede9fe 0%, #fbcfe8 100%);
+  --color-white-glass:    rgba(255, 255, 255, 0.62);
+  --color-white-solid:    rgba(255, 255, 255, 0.94);
+  --color-success:        #2f8f5b;
+  --color-error:          #c2544f;
+  --color-pink-dark:      #8a4a73;  /* readable orchid for text */
+  --color-lavender-pale:  #f1edfa;
+  --color-slider-track:   linear-gradient(90deg, #ece7fb 0%, #f3dcec 100%);
 
-  /* ── Background ── */
-  --ds-bg:    #f3e8ff;
-  --ds-bg-2:  #fce7f3;
+  /* ── Background ──
+     Softer, fresher washes — less saturated than the old f3e8ff/fce7f3. */
+  --ds-bg:    #f6f2fc;
+  --ds-bg-2:  #faf0f6;
   --ds-ink:   var(--color-ink);
 
   /* ── Spacing (8px grid) ── */
@@ -72,10 +75,15 @@
   --shadow-preset-hover: 0 4px 0 0   rgba(147, 51, 234, 0.18);
 
   /* ── Transitions ── */
-  --t-fast:   80ms  ease;
-  --t-base:   150ms ease;
-  --t-slow:   250ms ease;
-  --t-spring: 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-fast:        80ms  ease;
+  --t-base:        150ms ease;
+  --t-slow:        250ms ease;
+  --t-spring:      200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Spring easing for tactile magnify/bounce — cubic-bezier(0.68,-0.55,0.265,1.55) */
+  --ease-spring:   cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --ease-bounce:   cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-tactile:     180ms var(--ease-spring);
+  --t-lift:        160ms var(--ease-bounce);
 
   /* ── Typography ── */
   --text-label:  0.7rem;

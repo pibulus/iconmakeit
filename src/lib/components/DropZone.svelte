@@ -171,24 +171,24 @@
     display: grid;
     place-items: center;
     width: 100%;
-    min-height: 152px;          /* on 8px grid: 19 × 8 */
-    padding: var(--sp-4);       /* 16px */
+    min-height: 136px;          /* 17 × 8px — tighter, less dead space */
+    padding: var(--sp-3);       /* 12px */
     border-radius: var(--radius-xl);   /* 20px */
     border: var(--border-stage) dashed rgba(147, 51, 234, 0.38);
     background: rgba(255, 255, 255, 0.58);
     cursor: pointer;
     text-align: center;
     transition:
-      border-color var(--t-base),
-      background var(--t-base),
-      box-shadow var(--t-base),
-      transform var(--t-fast);
+      border-color 140ms ease,
+      background 140ms ease,
+      box-shadow 180ms var(--ease-bounce),
+      transform 180ms var(--ease-bounce);
   }
   .dropzone:hover {
-    transform: translateY(-2px);
+    transform: translateY(-3px) scale(1.015);
     border-color: rgba(147, 51, 234, 0.65);
-    background: rgba(255, 255, 255, 0.82);
-    box-shadow: 0 8px 24px rgba(147, 51, 234, 0.1);
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 10px 28px rgba(147, 51, 234, 0.12);
   }
   .dropzone:focus-visible {
     outline: none;
@@ -200,8 +200,14 @@
     border-color: var(--color-purple);
     border-style: solid;
     background: var(--color-pink-mist);
-    transform: scale(1.015);
-    box-shadow: 0 8px 28px rgba(147, 51, 234, 0.16);
+    /* Whimsy: a little bounce when something's dragged over */
+    transform: scale(1.025);
+    box-shadow: 0 12px 32px rgba(147, 51, 234, 0.2);
+    animation: drop-pulse 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes drop-pulse {
+    from { border-color: var(--color-purple); }
+    to   { border-color: var(--color-pink-bright); }
   }
   .dropzone.busy {
     cursor: progress;
@@ -288,7 +294,11 @@
       opacity: 0.55;
     }
     .dropzone {
-      transition: none;
+      transition: border-color 140ms ease, background 140ms ease;
+      animation: none;
+    }
+    .dropzone:hover, .dropzone.dragging {
+      transform: none;
     }
   }
 

@@ -189,9 +189,9 @@
     color: var(--color-ink-faint);
   }
 
-  /* Reset — readable, 44px touch target */
+  /* Reset — readable, 44px touch target, spring hover */
   .reset {
-    font-size: 0.72rem;         /* was 0.68 — legible now */
+    font-size: 0.72rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.07em;
@@ -199,27 +199,33 @@
     background: transparent;
     border: var(--border-chip) solid transparent;
     cursor: pointer;
-    min-height: 44px;
+    min-height: 36px;
     min-width: 44px;
-    padding: 0 var(--sp-3);    /* 0 12px */
+    padding: 0 var(--sp-3);
     border-radius: var(--radius-full);
     display: inline-flex;
     align-items: center;
     transition:
-      color var(--t-base),
-      background var(--t-base),
-      border-color var(--t-base);
+      color 140ms ease,
+      background 140ms ease,
+      border-color 140ms ease,
+      transform 160ms var(--ease-bounce);
   }
   .reset:hover {
     color: var(--color-purple);
     background: var(--color-purple-mist);
     border-color: rgba(147, 51, 234, 0.2);
+    transform: scale(1.06);
+  }
+  .reset:active {
+    transform: scale(0.94);
+    transition: transform 70ms var(--ease-spring);
   }
   .reset:focus-visible {
     box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.32);
   }
 
-  /* Preset cards: mini neo-toybrut tiles */
+  /* Preset cards: mini neo-toybrut tiles — tactile spring magnify */
   .presets {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -233,34 +239,53 @@
     border-radius: var(--radius-lg);   /* 16px */
     border: var(--border-chip) solid rgba(147, 51, 234, 0.18);
     background: rgba(255, 255, 255, 0.68);
-    min-height: 56px;           /* a little taller = more card presence */
-    padding: var(--sp-2) var(--sp-2);
+    min-height: 52px;
+    padding: var(--sp-2);
     font-size: 0.73rem;
     font-weight: 700;
     color: var(--color-ink);
     cursor: pointer;
+    /* Spring tactile: lift + scale on hover */
     transition:
-      transform var(--t-fast),
-      border-color var(--t-base),
-      background var(--t-base),
-      box-shadow var(--t-base);
+      transform 170ms var(--ease-bounce),
+      border-color 140ms ease,
+      background 140ms ease,
+      box-shadow 170ms var(--ease-bounce);
   }
   .preset:hover {
-    transform: translateY(-2px);
-    border-color: rgba(147, 51, 234, 0.45);
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: var(--shadow-preset-hover);
+    transform: translateY(-4px) scale(1.06);
+    border-color: rgba(147, 51, 234, 0.5);
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow:
+      var(--shadow-preset-hover),
+      0 8px 20px rgba(147, 51, 234, 0.12);
+  }
+  /* The emoji pops up with the card — whimsy via transform-origin */
+  .preset:hover .preset-emoji {
+    transform: scale(1.2) translateY(-2px);
   }
   .preset:active {
-    transform: translateY(1px);
+    transform: scale(0.94) translateY(1px);
     box-shadow: none;
+    transition:
+      transform 70ms var(--ease-spring),
+      box-shadow 70ms ease;
   }
   .preset:focus-visible {
     box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.32);
   }
   .preset-emoji {
-    font-size: 1.25rem;
+    font-size: 1.3rem;
     line-height: 1;
+    display: inline-block;
+    transition: transform 170ms var(--ease-bounce);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .preset, .preset-emoji { transition: background 140ms ease, border-color 140ms ease; }
+    .preset:hover  { transform: none; }
+    .preset:active { transform: none; }
+    .preset:hover .preset-emoji { transform: none; }
   }
 
   /* Slider rows */

@@ -34,7 +34,8 @@ export function createInitialState() {
     renderSvg: null, // string | null
     character: "ghost",
     template: null, // shape-template name | null (when started from a template)
-    accessory: "none",
+    accessories: [], // array of accessory names — STACK them (sombrero + moustache)
+    accessoryScale: 1, // uniform size for accessories (slider, 0.6–1.6)
     theme: "purple",
     customGradient: null, // '#a,#b@0.5,#c' | null
     behavior: {}, // partial overrides on DEFAULT_BEHAVIOR
@@ -90,8 +91,14 @@ export function setTemplate({ name, contractSvg }) {
   });
 }
 
-export function setAccessory(accessory) {
-  patchState({ accessory });
+/** Set the full list of worn accessories (stackable). */
+export function setAccessories(accessories) {
+  patchState({ accessories: Array.isArray(accessories) ? accessories : [] });
+}
+
+/** Set the uniform accessory size (slider). */
+export function setAccessoryScale(accessoryScale) {
+  patchState({ accessoryScale });
 }
 
 /** Pick a named palette; clears any custom gradient override. */

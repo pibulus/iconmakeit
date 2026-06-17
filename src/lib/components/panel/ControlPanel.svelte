@@ -26,7 +26,8 @@
     setTraced,
     setCharacter,
     setTemplate,
-    setAccessory,
+    setAccessories,
+    setAccessoryScale,
     setTheme,
     setBehaviorOverrides,
     resetState,
@@ -53,11 +54,10 @@
     const contractSvg = await loadTemplateSvg(name);
     if (contractSvg) setTemplate({ name, contractSvg });
   }
-  // Hats: keep the friendly labels from accessories.js (e.g. "No hat").
-  const hats = getAccessoryNames().map((name) => ({
-    value: name,
-    label: getAccessory(name).label ?? name,
-  }));
+  // Accessories: stackable, so drop the "none" entry (empty selection = bare).
+  const accessoryOptions = getAccessoryNames()
+    .filter((name) => name !== "none")
+    .map((name) => ({ value: name, label: getAccessory(name).label ?? name }));
   const themes = Object.keys(iconThemes); // purple / sunset / mint / bubblegum
 
   // --- behavior: merge defaults + the user's partial overrides for display ---
@@ -141,14 +141,14 @@
           <span class="or-line"></span>
         </div>
 
-        <!-- On-ramp B: roster character -->
+        <!-- On-ramp B: shape template (richest set — leads so choices read abundant) -->
         <div class="onramp-slot" class:dimmed={usingCustom}>
           <Picker
-            label="Built-in character"
-            options={characters}
-            value={usingCustom ? null : $iconState.character}
-            columns={3}
-            on:change={(e) => setCharacter(e.detail)}
+            label="Start from a shape"
+            options={templates}
+            value={$iconState.template}
+            columns={2}
+            on:change={onTemplate}
           />
         </div>
 
@@ -159,14 +159,14 @@
           <span class="or-line"></span>
         </div>
 
-        <!-- On-ramp C: shape template -->
-        <div class="onramp-slot">
+        <!-- On-ramp C: roster character (the signature family mascots) -->
+        <div class="onramp-slot" class:dimmed={usingCustom}>
           <Picker
-            label="Start from a shape"
-            options={templates}
-            value={$iconState.template}
+            label="A signature mascot"
+            options={characters}
+            value={usingCustom ? null : $iconState.character}
             columns={2}
-            on:change={onTemplate}
+            on:change={(e) => setCharacter(e.detail)}
           />
         </div>
 
@@ -182,13 +182,30 @@
         <span class="step-title">Style it</span>
       </div>
 
-      <!-- Hat -->
+      <!-- Accessories (stackable) -->
       <Picker
-        label="Hat"
-        options={hats}
-        value={$iconState.accessory}
-        on:change={(e) => setAccessory(e.detail)}
+        label="Accessories — mix & match"
+        options={accessoryOptions}
+        value={$iconState.accessories}
+        multi={true}
+        columns={2}
+        on:change={(e) => setAccessories(e.detail)}
       />
+
+      <!-- Accessory size -->
+      {#if $iconState.accessories.length}
+        <label class="size-slider">
+          <span class="size-label">Accessory size</span>
+          <input
+            type="range"
+            min="0.6"
+            max="1.6"
+            step="0.02"
+            value={$iconState.accessoryScale}
+            on:input={(e) => setAccessoryScale(parseFloat(e.currentTarget.value))}
+          />
+        </label>
+      {/if}
 
       <!-- Gradient -->
       <Picker
@@ -283,8 +300,8 @@
   .panel-inner {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);           /* 16px — one clean gap between sections */
-    padding: var(--sp-4);       /* 16px all around */
+    gap: var(--sp-3);           /* 12px — tighter rhythm between sections */
+    padding: var(--sp-4) var(--sp-3);  /* 16px vertical, 12px horizontal — breathes */
   }
 
   /* ── Step headings ── */
@@ -322,6 +339,24 @@
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);           /* 12px */
+  }
+
+  .size-slider {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+  .size-label {
+    font-size: var(--text-label);
+    font-weight: var(--fw-label);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--color-ink-faint);
+  }
+  .size-slider input[type="range"] {
+    width: 100%;
+    accent-color: var(--color-purple);
+    cursor: pointer;
   }
 
   /* Decorative section rule */
@@ -396,36 +431,37 @@
     padding: var(--sp-2) 0;      /* 8px top/bottom — more breathing room */
   }
 
-  /* Back/clear button */
+  /* Back/clear button — simplified, spring tactile */
   .back-btn {
     align-self: flex-start;
-    min-height: 44px;
+    min-height: 36px;
     display: inline-flex;
     align-items: center;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 700;
     color: var(--color-purple);
     background: var(--color-purple-mist);
     border: var(--border-chip) solid rgba(147, 51, 234, 0.22);
     border-radius: var(--radius-full);
     cursor: pointer;
-    padding: 0 var(--sp-4);     /* 0 16px */
+    padding: 0 var(--sp-3);
     gap: var(--sp-1);
     transition:
-      background var(--t-base),
-      border-color var(--t-base),
-      transform var(--t-fast),
-      box-shadow var(--t-base);
+      background 140ms ease,
+      border-color 140ms ease,
+      transform 160ms var(--ease-bounce),
+      box-shadow 160ms var(--ease-bounce);
   }
   .back-btn:hover {
     background: rgba(147, 51, 234, 0.12);
     border-color: rgba(147, 51, 234, 0.42);
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(147, 51, 234, 0.14);
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 4px 10px rgba(147, 51, 234, 0.14);
   }
   .back-btn:active {
-    transform: translateY(0);
+    transform: scale(0.95);
     box-shadow: none;
+    transition: transform 70ms var(--ease-spring);
   }
   .back-btn:focus-visible {
     outline: 3px solid var(--color-purple);
@@ -441,21 +477,24 @@
   .export-btn {
     width: 100%;
     border-radius: var(--radius-lg);  /* 16px */
-    min-height: 48px;                 /* slightly above 44 for premium feel */
+    min-height: 48px;
     padding: var(--sp-2) var(--sp-4);
     font-size: 0.93rem;
     font-weight: var(--fw-label);
-    letter-spacing: 0.01em;
+    letter-spacing: 0.02em;
     cursor: pointer;
     border: var(--border-chip) solid transparent;
+    /* Spring tactile: lift+scale on hover, micro-bounce on press */
     transition:
-      transform var(--t-fast),
-      box-shadow var(--t-base),
-      background var(--t-base),
-      border-color var(--t-base);
+      transform 170ms var(--ease-bounce),
+      box-shadow 170ms var(--ease-bounce),
+      background 140ms ease,
+      border-color 140ms ease;
   }
   .export-btn:active {
-    transform: translateY(1px);
+    transition:
+      transform 80ms var(--ease-spring),
+      box-shadow 80ms ease;
   }
   .export-btn:focus-visible {
     outline: 3px solid var(--color-purple);
@@ -466,9 +505,10 @@
     cursor: not-allowed;
     box-shadow: none !important;
     transform: none !important;
+    transition: none;
   }
 
-  /* Primary CTA: Download — full neo-toybrut raised treatment */
+  /* Primary CTA: Download — neo-toybrut raised, spring lift */
   .export-btn.download {
     background: var(--color-purple);
     color: var(--color-white);
@@ -476,24 +516,35 @@
     box-shadow: var(--shadow-btn-dl);
   }
   .export-btn.download:not(:disabled):hover {
-    transform: translateY(-2px);
+    transform: translateY(-3px) scale(1.02);
     box-shadow: var(--shadow-btn-dl-hover);
   }
   .export-btn.download:not(:disabled):active {
-    transform: translateY(2px);
+    transform: scale(0.97) translateY(2px);
     box-shadow: 0 1px 0 0 rgba(109, 23, 180, 0.4);
   }
 
-  /* Secondary: Copy SVG — lighter, pink family */
+  /* Secondary: Copy SVG — pink family, same tactile treatment */
   .export-btn.copy {
     background: rgba(252, 231, 243, 0.85);
     color: var(--color-pink-dark);
     border-color: rgba(244, 114, 182, 0.45);
   }
   .export-btn.copy:not(:disabled):hover {
-    transform: translateY(-1px);
+    transform: translateY(-2px) scale(1.02);
     background: rgba(252, 231, 243, 1);
     box-shadow: var(--shadow-btn-copy-hover);
+  }
+  .export-btn.copy:not(:disabled):active {
+    transform: scale(0.97) translateY(1px);
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .export-btn {
+      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .export-btn:hover, .export-btn:active { transform: none; }
   }
 
   .export-hint {

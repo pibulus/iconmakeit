@@ -123,18 +123,31 @@ export const ACCESSORIES = {
     `,
   },
 
-  // Moustache — curly handlebar under the eyes.
+  // Moustache — a bold, curled handlebar that sits under the eyes. Two mirrored
+  // lobes that taper from a full centre out to upward-curling waxed tips.
   moustache: {
     label: "Moustache",
     personality: "spry",
     svg: `
-      <g fill="${INK}" stroke="${INK}" stroke-width="6" stroke-linejoin="round">
-        <path d="M 512 640
-                 Q 470 660 430 655 Q 360 648 340 600 Q 332 632 360 660
-                 Q 410 696 470 678 Q 500 668 512 648 Z"/>
-        <path d="M 512 640
-                 Q 554 660 594 655 Q 664 648 684 600 Q 692 632 664 660
-                 Q 614 696 554 678 Q 524 668 512 648 Z"/>
+      <g fill="${INK}" stroke="none">
+        <!-- left lobe: full at centre, sweeps down then curls back up to a tip -->
+        <path d="M 512 632
+                 C 486 648 452 656 412 654
+                 C 356 651 318 632 296 596
+                 C 286 626 296 658 330 678
+                 C 300 676 280 660 272 632
+                 C 268 668 290 700 332 710
+                 C 388 722 452 706 492 668
+                 C 504 658 510 646 512 632 Z"/>
+        <!-- right lobe: mirror of the left -->
+        <path d="M 512 632
+                 C 538 648 572 656 612 654
+                 C 668 651 706 632 728 596
+                 C 738 626 728 658 694 678
+                 C 724 676 744 660 752 632
+                 C 756 668 734 700 692 710
+                 C 636 722 572 706 532 668
+                 C 520 658 514 646 512 632 Z"/>
       </g>
     `,
   },

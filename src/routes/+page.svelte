@@ -19,6 +19,7 @@
   import { browser } from "$app/environment";
 
   import ControlPanel from "$lib/components/panel/ControlPanel.svelte";
+  import AnimatedTitle from "$lib/components/AnimatedTitle.svelte";
   import {
     Mascot,
     setTheme as setEngineTheme,
@@ -47,7 +48,8 @@
 
   // --- stage state pulled from the store -------------------------------------
   $: contractSvg = $iconState.contractSvg;
-  $: accessory = $iconState.accessory;
+  $: accessories = $iconState.accessories;
+  $: accessoryScale = $iconState.accessoryScale;
   $: engineTheme = $iconState.theme;
 
   // Which character the stage renders: the synthetic traced slot when we have a
@@ -136,8 +138,7 @@
   <!-- LEFT: the star of the show -->
   <main class="stage-wrap">
     <header class="masthead">
-      <h1 class="title">iconmakeit</h1>
-      <p class="tagline">Drop a drawing. Dress it up. Ship the icon set.</p>
+      <AnimatedTitle />
     </header>
 
     <div class="stage">
@@ -147,7 +148,8 @@
           <Mascot
             bind:this={mascot}
             character={stageCharacter}
-            {accessory}
+            accessory={accessories}
+            {accessoryScale}
             behavior={$iconState.behavior}
             ariaLabel="Your mascot"
             on:activate={() => mascot?.pulse()}
@@ -178,6 +180,7 @@
     height: 100dvh;
     padding: var(--sp-5);      /* 24px */
     box-sizing: border-box;
+    align-items: stretch;
     background:
       radial-gradient(
         1200px 600px at 18% 0%,
@@ -199,41 +202,26 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    /* Masthead at top, then stage + hint centred in remaining space */
     justify-content: center;
     gap: var(--sp-4);           /* 16px */
-    padding: var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
   }
 
   /* ── Masthead ── */
   .masthead {
     text-align: center;
+    /* Pull masthead up slightly to feel anchored above the stage */
+    margin-bottom: var(--sp-1);
   }
-  .title {
-    font-size: clamp(2.5rem, 6vw, 4.5rem);
-    font-weight: var(--fw-heavy);
-    letter-spacing: -0.025em;
-    line-height: 1;
-    background: linear-gradient(95deg, var(--color-purple), var(--color-pink), var(--color-pink-bright));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    /* Subtle lift on paint — no layout shift */
-    -webkit-text-stroke: 0.5px transparent;
-  }
-  .tagline {
-    margin-top: var(--sp-2);    /* 8px */
-    font-size: 0.95rem;
-    font-weight: var(--fw-body);
-    color: var(--color-ink-faint);
-    letter-spacing: 0.01em;
-  }
+  /* Title + tagline live in <AnimatedTitle /> (own scoped styles) */
 
   /* ── Stage: the mascot's theatre ── */
   .stage {
     position: relative;
     display: grid;
     place-items: center;
-    width: min(420px, 60vw);
+    width: min(400px, 58vw);
     aspect-ratio: 1 / 1;
     border-radius: var(--radius-2xl);
     background: var(--color-white-glass);
@@ -241,13 +229,17 @@
     -webkit-backdrop-filter: blur(12px);
     border: var(--border-stage) solid rgba(147, 51, 234, 0.18);
     box-shadow: var(--shadow-stage);
-    /* Smooth any resize transitions */
-    transition: width var(--t-slow), box-shadow var(--t-slow);
+    /* Tactile lift: spring scale on hover for lush depth */
+    transition:
+      width var(--t-slow),
+      box-shadow 220ms var(--ease-bounce),
+      transform 200ms var(--ease-bounce);
   }
   .stage:hover {
+    transform: scale(1.012);
     box-shadow:
-      0 28px 70px -20px rgba(147, 51, 234, 0.34),
-      0 10px 28px -8px  rgba(147, 51, 234, 0.18);
+      0 32px 80px -20px rgba(147, 51, 234, 0.38),
+      0 12px 32px -8px  rgba(147, 51, 234, 0.2);
   }
 
   /* Atmospheric glow behind the mascot */
@@ -292,8 +284,8 @@
 
   /* ── RIGHT column: panel ── */
   .panel-col {
-    flex: 0 0 368px;   /* 360 + 8 to sit on the 8px grid */
-    width: 368px;
+    flex: 0 0 352px;   /* 352 = 22 × 16 — tighter for better stage/panel ratio */
+    width: 352px;
     height: 100%;
     min-height: 0;
   }
@@ -328,9 +320,11 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .toast { animation: none; }
-    .hint  { animation: none; }
+    .toast      { animation: none; }
+    .hint       { animation: none; }
     .stage-glow { animation: none; }
+    .stage      { transition: box-shadow var(--t-slow); }
+    .stage:hover { transform: none; }
   }
 
   /* ── MOBILE: stack under stage ── */
@@ -348,12 +342,6 @@
     }
     .stage {
       width: min(260px, 72vw);
-    }
-    .title {
-      font-size: clamp(1.9rem, 8vw, 2.8rem);
-    }
-    .tagline {
-      font-size: 0.85rem;
     }
     .panel-col {
       flex: 1 1 auto;

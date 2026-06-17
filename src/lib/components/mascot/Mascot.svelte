@@ -37,10 +37,14 @@
 	export let interactive = true;
 	// Accessible label for the interactive button.
 	export let ariaLabel = 'Mascot';
-	// "New hat" — accessory name from accessories.js (e.g. 'top-hat', 'pirate-patch').
+	// "New hat" — accessory name(s) from accessories.js. Accepts a single name
+	// (e.g. 'top-hat') OR an array (['sombrero','moustache']) to stack accessories.
 	export let accessory = 'none';
 	// Per-mascot vertical nudge for the accessory (1024-space units).
 	export let accessoryOffsetY = 0;
+	// Uniform scale for accessories (1 = native). Scales about the 1024 center so
+	// hats/moustaches grow/shrink in place. Driven by the UI's accessory-size slider.
+	export let accessoryScale = 1;
 	// Which character art to render (art/<name>.svg). Default: first available.
 	export let character = 'ghost';
 
@@ -71,7 +75,12 @@
 	$: animationsEnabled = !paused;
 	$: animationClass = animationsEnabled ? 'animations-enabled' : 'animations-paused';
 	$: gradientId = getGradientId(currentTheme);
-	$: accessorySvg = getAccessory(accessory).svg;
+	// Normalize accessory to a list of non-empty SVG markup strings (supports
+	// single name or an array of names for stacking, e.g. sombrero + moustache).
+	$: accessoryList = (Array.isArray(accessory) ? accessory : [accessory])
+		.filter((name) => name && name !== 'none')
+		.map((name) => getAccessory(name).svg)
+		.filter(Boolean);
 	$: mascotPathsUrl = getCharacterUrl(character);
 
 	// Live behavior tuning: when the tuner sliders (or character) change, push the new
@@ -419,13 +428,17 @@
 						/>
 					</g>
 
-					{#if accessorySvg}
-						<!-- The "new hat" — accessory layer, rides the wobble/float, sits on top -->
+					{#if accessoryList.length}
+						<!-- "New hat" layer(s) — ride the wobble/float, sit on top. Multiple
+						     accessories stack (e.g. sombrero + moustache). accessoryScale grows
+						     them about the 1024 center; accessoryOffsetY nudges vertically. -->
 						<g
 							class="mascot-layer mascot-accessory"
-							transform={accessoryOffsetY ? `translate(0 ${accessoryOffsetY})` : undefined}
+							transform={`translate(0 ${accessoryOffsetY}) translate(512 512) scale(${accessoryScale}) translate(-512 -512)`}
 						>
-							{@html accessorySvg}
+							{#each accessoryList as svg}
+								<g>{@html svg}</g>
+							{/each}
 						</g>
 					{/if}
 				</g>
