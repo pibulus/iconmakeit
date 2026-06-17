@@ -65,59 +65,80 @@
   .picker {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: var(--sp-2);           /* 8px */
   }
   .picker-label {
-    font-size: 0.7rem;
-    font-weight: 800;
+    font-size: var(--text-label);
+    font-weight: var(--fw-label);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #9b8fae;
+    letter-spacing: 0.09em;
+    color: var(--color-ink-faint);
   }
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--sp-2);           /* 8px — clean grid-aligned gaps */
   }
   .chips.grid {
     display: grid;
     grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+    gap: var(--sp-2);
   }
+
+  /* The chip: neo-toybrut pill — chunky border, soft fill, raised selected */
   .chip {
-    border-radius: 999px;
-    border: 2px solid rgba(0, 0, 0, 0.12);
-    background: rgba(255, 255, 255, 0.6);
-    padding: 0.35rem 0.85rem;
-    font-size: 0.85rem;
+    border-radius: var(--radius-full);
+    border: var(--border-chip) solid rgba(147, 51, 234, 0.2);
+    background: rgba(255, 255, 255, 0.72);
+    min-height: 44px;
+    padding: 0.5rem var(--sp-3);  /* 0.5rem 12px */
+    font-size: var(--text-body);
     font-weight: 700;
     text-transform: capitalize;
-    color: #2a2233;
+    color: var(--color-ink);
     cursor: pointer;
+    /* All transforms/opacity — never layout — for paint-efficient transitions */
     transition:
-      background 0.15s ease,
-      border-color 0.15s ease,
-      color 0.15s ease,
-      transform 0.1s ease,
-      box-shadow 0.15s ease;
+      background var(--t-base),
+      border-color var(--t-base),
+      color var(--t-base),
+      box-shadow var(--t-base),
+      transform var(--t-fast);
   }
   .chips.grid .chip {
     text-align: center;
+    border-radius: var(--radius-lg);  /* 16px: softer rectangle for grid layout */
   }
+
+  /* Hover: lift + purple border */
   .chip:hover {
-    transform: translateY(-1px);
-    border-color: rgba(147, 51, 234, 0.4);
+    transform: translateY(-2px);
+    border-color: rgba(147, 51, 234, 0.5);
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 4px 12px rgba(147, 51, 234, 0.12);
   }
+  /* Press: snap back down */
   .chip:active {
-    transform: translateY(0);
+    transform: translateY(1px);
+    box-shadow: none;
   }
   .chip:focus-visible {
-    outline: 3px solid rgba(147, 51, 234, 0.4);
-    outline-offset: 2px;
+    box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.35);
   }
+
+  /* Selected: full neo-toybrut raised state */
   .chip.on {
-    background: #9333ea;
-    border-color: #9333ea;
-    color: #fff;
-    box-shadow: 0 4px 0 0 rgba(147, 51, 234, 0.25);
+    background: var(--color-purple);
+    border-color: var(--color-purple-deep);
+    color: var(--color-white);
+    /* The "raised button" shadow is the signature neo-toybrut move */
+    box-shadow: var(--shadow-chip-on);
+    transform: translateY(0);  /* reset so hover lift still works */
+  }
+  .chip.on:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 6px 0 0 rgba(147, 51, 234, 0.32),
+      0 6px 18px rgba(147, 51, 234, 0.2);
   }
 </style>

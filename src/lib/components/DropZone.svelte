@@ -138,7 +138,7 @@
   {#if status === "tracing"}
     <div class="state">
       <span class="spinner" aria-hidden="true"></span>
-      <p class="big">tracing…</p>
+      <p class="big">Vectorizing your art</p>
       <p class="sub">{fileName}</p>
     </div>
   {:else if thumbUrl}
@@ -146,17 +146,17 @@
       <img class="thumb" src={thumbUrl} alt="Uploaded preview" />
       <p class="big truncate" title={fileName}>{fileName}</p>
       {#if status === "done"}
-        <p class="sub ok">traced! tap to swap</p>
+        <p class="sub ok">Looking good! Tap to swap it out</p>
       {:else if status === "error"}
         <p class="sub bad">{errorMsg}</p>
-        <p class="sub">tap to retry</p>
+        <p class="sub">Tap to try again</p>
       {/if}
     </div>
   {:else}
     <div class="state">
       <span class="emoji" aria-hidden="true">🎨</span>
-      <p class="big">Drop a PNG</p>
-      <p class="sub">or tap to pick one</p>
+      <p class="big">Drop your PNG here</p>
+      <p class="sub">Transparent background works best</p>
       {#if status === "error"}
         <p class="sub bad">{errorMsg}</p>
       {/if}
@@ -165,73 +165,86 @@
 </div>
 
 <style>
+  /* ── DropZone shell ── */
   .dropzone {
     position: relative;
     display: grid;
     place-items: center;
     width: 100%;
-    min-height: 160px;
-    padding: 1.25rem;
-    border-radius: 1.25rem;
-    border: 3px dashed rgba(147, 51, 234, 0.35);
-    background: rgba(255, 255, 255, 0.55);
+    min-height: 152px;          /* on 8px grid: 19 × 8 */
+    padding: var(--sp-4);       /* 16px */
+    border-radius: var(--radius-xl);   /* 20px */
+    border: var(--border-stage) dashed rgba(147, 51, 234, 0.38);
+    background: rgba(255, 255, 255, 0.58);
     cursor: pointer;
     text-align: center;
     transition:
-      border-color 0.18s ease,
-      background 0.18s ease,
-      transform 0.12s ease;
+      border-color var(--t-base),
+      background var(--t-base),
+      box-shadow var(--t-base),
+      transform var(--t-fast);
   }
   .dropzone:hover {
-    transform: translateY(-1px);
-    border-color: rgba(147, 51, 234, 0.6);
-    background: rgba(255, 255, 255, 0.75);
+    transform: translateY(-2px);
+    border-color: rgba(147, 51, 234, 0.65);
+    background: rgba(255, 255, 255, 0.82);
+    box-shadow: 0 8px 24px rgba(147, 51, 234, 0.1);
   }
   .dropzone:focus-visible {
     outline: none;
-    border-color: #9333ea;
+    border-color: var(--color-purple);
+    border-style: solid;
     box-shadow: 0 0 0 4px rgba(147, 51, 234, 0.22);
   }
   .dropzone.dragging {
-    border-color: #9333ea;
+    border-color: var(--color-purple);
     border-style: solid;
-    background: rgba(244, 114, 182, 0.12);
-    transform: scale(1.01);
+    background: var(--color-pink-mist);
+    transform: scale(1.015);
+    box-shadow: 0 8px 28px rgba(147, 51, 234, 0.16);
   }
   .dropzone.busy {
     cursor: progress;
     border-style: solid;
-    border-color: rgba(147, 51, 234, 0.5);
+    border-color: rgba(147, 51, 234, 0.55);
+    background: var(--color-purple-mist);
   }
   .dropzone.error {
     border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(254, 242, 242, 0.7);
   }
 
+  /* ── Content states ── */
   .state {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--sp-1);           /* 4px — tighter content stack */
   }
   .emoji {
     font-size: 2rem;
     line-height: 1;
+    margin-bottom: var(--sp-1);
   }
   .big {
-    font-size: 1rem;
-    font-weight: 800;
-    color: #6b21a8;
+    font-size: 0.97rem;
+    font-weight: var(--fw-label);
+    color: var(--color-purple-deep);
+    line-height: 1.3;
   }
   .sub {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #9b8fae;
+    font-size: var(--text-hint);
+    font-weight: var(--fw-body);
+    color: var(--color-ink-faint);
+    line-height: 1.4;
   }
   .sub.ok {
-    color: #16a34a;
+    color: var(--color-success);
+    font-weight: 700;
   }
   .sub.bad {
-    color: #dc2626;
+    color: var(--color-error);
+    font-weight: 700;
   }
   .truncate {
     max-width: 100%;
@@ -240,30 +253,46 @@
     white-space: nowrap;
   }
 
+  /* ── Thumbnail preview ── */
   .thumb {
     width: 72px;
     height: 72px;
     object-fit: contain;
-    border-radius: 0.85rem;
-    border: 2px solid rgba(0, 0, 0, 0.08);
-    background: repeating-conic-gradient(#f3f0f7 0% 25%, #fff 0% 50%) 0 / 16px
-      16px;
+    border-radius: var(--radius-md);   /* 12px */
+    border: var(--border-chip) solid rgba(147, 51, 234, 0.15);
+    /* Subtle checker for transparency preview */
+    background: repeating-conic-gradient(var(--color-lavender-pale) 0% 25%, var(--color-white) 0% 50%) 0 / 16px 16px;
+    /* Small shadow so the thumbnail lifts off the zone */
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    margin-bottom: var(--sp-1);
   }
 
+  /* ── Spinner ── */
   .spinner {
     width: 32px;
     height: 32px;
-    border-radius: 999px;
-    border: 4px solid rgba(147, 51, 234, 0.25);
-    border-top-color: #9333ea;
-    animation: spin 0.7s linear infinite;
+    border-radius: var(--radius-full);
+    border: 4px solid rgba(147, 51, 234, 0.2);
+    border-top-color: var(--color-purple);
+    animation: spin 0.65s linear infinite;
+    margin-bottom: var(--sp-1);
   }
   @keyframes spin {
-    to {
-      transform: rotate(360deg);
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+      border-color: var(--color-purple);
+      opacity: 0.55;
+    }
+    .dropzone {
+      transition: none;
     }
   }
 
+  /* ── Screen-reader only ── */
   .sr-only {
     position: absolute;
     width: 1px;

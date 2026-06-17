@@ -156,7 +156,7 @@
       {/key}
     </div>
 
-    <p class="hint">Tap the little guy to make him wiggle.</p>
+    <p class="hint">Tap the mascot to make him wiggle</p>
   </main>
 
   <!-- RIGHT: the control panel -->
@@ -170,28 +170,29 @@
 {/if}
 
 <style>
+  /* ── Page shell ── */
   .page {
     display: flex;
-    gap: 1.5rem;
+    gap: var(--sp-5);          /* 24px */
     min-height: 100dvh;
     height: 100dvh;
-    padding: 1.5rem;
+    padding: var(--sp-5);      /* 24px */
     box-sizing: border-box;
     background:
       radial-gradient(
-        1200px 600px at 20% 0%,
-        rgba(244, 114, 182, 0.12),
+        1200px 600px at 18% 0%,
+        var(--color-pink-soft),
         transparent 60%
       ),
       radial-gradient(
-        1000px 500px at 100% 100%,
-        rgba(147, 51, 234, 0.12),
+        900px 500px at 100% 100%,
+        var(--color-purple-soft),
         transparent 60%
       ),
-      #fdf7ff;
+      var(--ds-bg);
   }
 
-  /* LEFT column — the stage */
+  /* ── LEFT column: stage hero ── */
   .stage-wrap {
     flex: 1 1 auto;
     min-width: 0;
@@ -199,112 +200,160 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1.25rem;
-    padding: 1rem;
+    gap: var(--sp-4);           /* 16px */
+    padding: var(--sp-4);
   }
 
+  /* ── Masthead ── */
   .masthead {
     text-align: center;
   }
   .title {
     font-size: clamp(2.5rem, 6vw, 4.5rem);
-    font-weight: 900;
-    letter-spacing: -0.02em;
+    font-weight: var(--fw-heavy);
+    letter-spacing: -0.025em;
     line-height: 1;
-    background: linear-gradient(95deg, #9333ea, #db2777, #f472b6);
+    background: linear-gradient(95deg, var(--color-purple), var(--color-pink), var(--color-pink-bright));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    /* Subtle lift on paint — no layout shift */
+    -webkit-text-stroke: 0.5px transparent;
   }
   .tagline {
-    margin-top: 0.5rem;
+    margin-top: var(--sp-2);    /* 8px */
     font-size: 0.95rem;
-    font-weight: 600;
-    color: #9b8fae;
+    font-weight: var(--fw-body);
+    color: var(--color-ink-faint);
+    letter-spacing: 0.01em;
   }
 
+  /* ── Stage: the mascot's theatre ── */
   .stage {
     position: relative;
     display: grid;
     place-items: center;
     width: min(420px, 60vw);
     aspect-ratio: 1 / 1;
-    border-radius: 2rem;
-    background: rgba(255, 255, 255, 0.55);
-    border: 3px solid rgba(147, 51, 234, 0.12);
-    box-shadow: 0 18px 40px -20px rgba(147, 51, 234, 0.4);
+    border-radius: var(--radius-2xl);
+    background: var(--color-white-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: var(--border-stage) solid rgba(147, 51, 234, 0.18);
+    box-shadow: var(--shadow-stage);
+    /* Smooth any resize transitions */
+    transition: width var(--t-slow), box-shadow var(--t-slow);
   }
+  .stage:hover {
+    box-shadow:
+      0 28px 70px -20px rgba(147, 51, 234, 0.34),
+      0 10px 28px -8px  rgba(147, 51, 234, 0.18);
+  }
+
+  /* Atmospheric glow behind the mascot */
   .stage-glow {
     position: absolute;
-    inset: 12%;
+    inset: 16%;
     border-radius: 50%;
     background: radial-gradient(
       circle,
-      rgba(244, 114, 182, 0.18),
-      transparent 70%
+      var(--color-pink-soft),
+      transparent 68%
     );
-    filter: blur(8px);
+    filter: blur(12px);
     pointer-events: none;
+    /* Animate very slowly — felt, not seen */
+    animation: glow-breathe 6s ease-in-out infinite alternate;
   }
+  @keyframes glow-breathe {
+    from { opacity: 0.65; transform: scale(0.96); }
+    to   { opacity: 1.0;  transform: scale(1.04); }
+  }
+
   .mascot-box {
     position: relative;
     width: 78%;
     height: 78%;
   }
 
+  /* ── Tap hint ── */
   .hint {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #b0a4c0;
+    font-size: var(--text-hint);
+    font-weight: var(--fw-body);
+    color: var(--color-ink-ghost);
+    letter-spacing: 0.02em;
+    /* Gentle fade-in so it doesn't compete with the mascot */
+    animation: fadein-up 0.6s var(--t-slow) both;
+  }
+  @keyframes fadein-up {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0);   }
   }
 
-  /* RIGHT column — the panel */
+  /* ── RIGHT column: panel ── */
   .panel-col {
-    flex: 0 0 360px;
-    width: 360px;
+    flex: 0 0 368px;   /* 360 + 8 to sit on the 8px grid */
+    width: 368px;
     height: 100%;
     min-height: 0;
   }
 
-  /* Toast */
+  /* ── Toast notification ── */
   .toast {
     position: fixed;
     left: 50%;
-    bottom: 1.75rem;
+    bottom: var(--sp-5);        /* 24px */
     transform: translateX(-50%);
     z-index: 50;
-    padding: 0.7rem 1.2rem;
-    border-radius: 999px;
-    background: #2a2233;
-    color: #fff;
-    font-size: 0.9rem;
+    padding: var(--sp-2) var(--sp-4);   /* 8px 16px */
+    border-radius: var(--radius-full);
+    background: var(--color-ink);
+    color: var(--color-white);
+    font-size: 0.88rem;
     font-weight: 700;
-    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-    animation: pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    letter-spacing: 0.01em;
+    box-shadow: var(--shadow-toast);
+    animation: toast-pop var(--t-spring) both;
+    /* Keep the pill from stretching on wide viewports */
+    white-space: nowrap;
   }
-  @keyframes pop {
+  @keyframes toast-pop {
     from {
       opacity: 0;
-      transform: translate(-50%, 8px) scale(0.96);
+      transform: translate(-50%, 10px) scale(0.94);
     }
     to {
       opacity: 1;
-      transform: translate(-50%, 0) scale(1);
+      transform: translate(-50%, 0)    scale(1);
     }
   }
+  @media (prefers-reduced-motion: reduce) {
+    .toast { animation: none; }
+    .hint  { animation: none; }
+    .stage-glow { animation: none; }
+  }
 
-  /* MOBILE: stack the panel under the stage. */
+  /* ── MOBILE: stack under stage ── */
   @media (max-width: 820px) {
     .page {
       flex-direction: column;
       height: auto;
       min-height: 100dvh;
+      padding: var(--sp-4);      /* 16px */
+      gap: var(--sp-4);
     }
     .stage-wrap {
-      padding: 0.5rem 0 1rem;
+      padding: var(--sp-2) 0;
+      gap: var(--sp-3);          /* 12px */
     }
     .stage {
-      width: min(320px, 80vw);
+      width: min(260px, 72vw);
+    }
+    .title {
+      font-size: clamp(1.9rem, 8vw, 2.8rem);
+    }
+    .tagline {
+      font-size: 0.85rem;
     }
     .panel-col {
       flex: 1 1 auto;
@@ -312,10 +361,13 @@
       height: auto;
       min-height: 0;
     }
-    /* Let the panel grow naturally instead of internally scrolling on mobile. */
+    /* Mobile panel drops border-left, gains top separator */
     .panel-col :global(.panel) {
       max-height: none;
       overflow: visible;
+      border-left: none;
+      border-top: var(--border-panel) solid var(--color-purple-soft);
+      border-radius: var(--radius-2xl);
     }
   }
 </style>

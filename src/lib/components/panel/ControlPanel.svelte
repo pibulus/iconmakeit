@@ -107,55 +107,90 @@
 
 <aside class="panel">
   <div class="panel-inner">
-    <!-- 1. Upload -->
+
+    <!-- ── STEP 1: PICK YOUR STARTING POINT ── -->
     <section class="block">
-      <span class="section-label">Start from a drawing</span>
-      <DropZone on:file={onFile} on:traced={onTraced} />
-      {#if usingCustom}
-        <button type="button" class="ghost-btn" on:click={() => resetState()}>
-          ← back to the built-in characters
-        </button>
-      {/if}
+      <div class="step-heading">
+        <span class="step-num" aria-hidden="true">1</span>
+        <span class="step-title">Pick a starting point</span>
+      </div>
+
+      <!-- Three on-ramps inside a single grouped card -->
+      <div class="onramps">
+
+        <!-- On-ramp A: upload a drawing -->
+        <div class="onramp-slot" class:onramp-active={usingCustom}>
+          <p class="onramp-label">Your drawing</p>
+          <DropZone on:file={onFile} on:traced={onTraced} />
+          {#if usingCustom}
+            <button
+              type="button"
+              class="back-btn"
+              on:click={() => resetState()}
+              aria-label="Clear custom drawing and go back to built-in characters"
+            >
+              Clear — go back to characters
+            </button>
+          {/if}
+        </div>
+
+        <!-- Divider with OR -->
+        <div class="onramp-divider" aria-hidden="true">
+          <span class="or-line"></span>
+          <span class="or-text">or</span>
+          <span class="or-line"></span>
+        </div>
+
+        <!-- On-ramp B: roster character -->
+        <div class="onramp-slot" class:dimmed={usingCustom}>
+          <Picker
+            label="Built-in character"
+            options={characters}
+            value={usingCustom ? null : $iconState.character}
+            columns={3}
+            on:change={(e) => setCharacter(e.detail)}
+          />
+        </div>
+
+        <!-- Divider with OR -->
+        <div class="onramp-divider" aria-hidden="true">
+          <span class="or-line"></span>
+          <span class="or-text">or</span>
+          <span class="or-line"></span>
+        </div>
+
+        <!-- On-ramp C: shape template -->
+        <div class="onramp-slot">
+          <Picker
+            label="Start from a shape"
+            options={templates}
+            value={$iconState.template}
+            columns={2}
+            on:change={onTemplate}
+          />
+        </div>
+
+      </div>
     </section>
 
     <div class="rule"></div>
 
-    <!-- 2. Character -->
-    <section class="block" class:dimmed={usingCustom}>
-      <Picker
-        label="Character"
-        options={characters}
-        value={usingCustom ? null : $iconState.character}
-        columns={3}
-        on:change={(e) => setCharacter(e.detail)}
-      />
-    </section>
-
-    <!-- 2b. Shape template -->
+    <!-- ── STEP 2: STYLE IT ── -->
     <section class="block">
-      <Picker
-        label="Or start from a shape"
-        options={templates}
-        value={$iconState.template}
-        columns={2}
-        on:change={onTemplate}
-      />
-    </section>
+      <div class="step-heading">
+        <span class="step-num" aria-hidden="true">2</span>
+        <span class="step-title">Style it</span>
+      </div>
 
-    <div class="rule"></div>
-
-    <!-- 3. Hat -->
-    <section class="block">
+      <!-- Hat -->
       <Picker
         label="Hat"
         options={hats}
         value={$iconState.accessory}
         on:change={(e) => setAccessory(e.detail)}
       />
-    </section>
 
-    <!-- 4. Gradient -->
-    <section class="block">
+      <!-- Gradient -->
       <Picker
         label="Gradient"
         options={themes}
@@ -167,8 +202,12 @@
 
     <div class="rule"></div>
 
-    <!-- 5. Behavior -->
+    <!-- ── STEP 3: TUNE BEHAVIOR ── -->
     <section class="block">
+      <div class="step-heading">
+        <span class="step-num" aria-hidden="true">3</span>
+        <span class="step-title">Tune the vibes</span>
+      </div>
       <BehaviorSliders
         {behavior}
         on:change={(e) => setBehaviorOverrides(e.detail)}
@@ -177,145 +216,290 @@
 
     <div class="rule"></div>
 
-    <!-- 6. Export -->
+    <!-- ── STEP 4: EXPORT ── -->
     <section class="block">
-      <span class="section-label">Export</span>
+      <div class="step-heading">
+        <span class="step-num" aria-hidden="true">4</span>
+        <span class="step-title">Export</span>
+      </div>
       <div class="export-row">
-        <button
-          type="button"
-          class="export-btn copy"
-          on:click={onCopy}
-          disabled={!exportSvg}
-          title={exportSvg ? "Copy the SVG to your clipboard" : "Trace or pick something first"}
-        >
-          📋 Copy SVG
-        </button>
         <button
           type="button"
           class="export-btn download"
           on:click={onDownload}
           disabled={!exportSvg}
-          title={exportSvg ? "Download the full icon set" : "Trace or pick something first"}
+          title={exportSvg ? "Download the full icon set (PNG + SVG, all sizes)" : "Pick a starting point first"}
         >
-          ⬇️ Download icon set
+          Download icon set
+        </button>
+        <button
+          type="button"
+          class="export-btn copy"
+          on:click={onCopy}
+          disabled={!exportSvg}
+          title={exportSvg ? "Copy the SVG contract to your clipboard" : "Pick a starting point first"}
+        >
+          Copy SVG
         </button>
       </div>
       {#if !exportSvg}
-        <p class="export-hint">Pick a face (or drop a PNG) to enable export.</p>
+        <p class="export-hint">Finish step 1 to unlock export.</p>
       {/if}
     </section>
+
   </div>
 </aside>
 
 <style>
+  /* ── Panel shell: frosted glass card ── */
   .panel {
     height: 100%;
     max-height: 100%;
     overflow-y: auto;
-    background: rgba(255, 255, 255, 0.45);
-    border-left: 3px solid rgba(147, 51, 234, 0.12);
-    border-radius: 1.5rem;
+    /* Frosted glass — vastly better than flat white */
+    background: rgba(255, 255, 255, 0.52);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-left: var(--border-panel) solid var(--color-purple-soft);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-panel);
     -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    /* Scrollbar: thin + purple tinted */
+    scrollbar-width: thin;
+    scrollbar-color: rgba(147, 51, 234, 0.22) transparent;
   }
+  .panel::-webkit-scrollbar {
+    width: 4px;
+  }
+  .panel::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .panel::-webkit-scrollbar-thumb {
+    background: rgba(147, 51, 234, 0.22);
+    border-radius: var(--radius-full);
+  }
+
   .panel-inner {
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
-    padding: 1.25rem;
+    gap: var(--sp-4);           /* 16px — one clean gap between sections */
+    padding: var(--sp-4);       /* 16px all around */
+  }
+
+  /* ── Step headings ── */
+  .step-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);           /* 8px */
+    margin-bottom: var(--sp-1); /* 4px */
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-full);
+    background: linear-gradient(135deg, var(--color-purple), var(--color-pink));
+    color: var(--color-white);
+    font-size: 0.72rem;
+    font-weight: var(--fw-heavy);
+    flex-shrink: 0;
+    line-height: 1;
+    /* Subtle raised shadow on the badge */
+    box-shadow: 0 2px 6px rgba(147, 51, 234, 0.32);
+  }
+  .step-title {
+    font-size: var(--text-label);
+    font-weight: var(--fw-label);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--color-purple-deep);
   }
 
   .block {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-  }
-  .block.dimmed {
-    opacity: 0.45;
-    pointer-events: none;
+    gap: var(--sp-3);           /* 12px */
   }
 
-  .section-label {
-    font-size: 0.7rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #9b8fae;
-  }
-
+  /* Decorative section rule */
   .rule {
     height: 2px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(147, 51, 234, 0.18),
+      rgba(147, 51, 234, 0.2),
+      var(--color-pink-soft),
+      rgba(147, 51, 234, 0.2),
       transparent
     );
   }
 
-  .ghost-btn {
-    align-self: flex-start;
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: #9333ea;
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 0.2rem 0.1rem;
-    border-radius: 6px;
+  /* ── On-ramps grouped card ── */
+  .onramps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-radius: var(--radius-lg);  /* 16px */
+    border: var(--border-chip) solid rgba(147, 51, 234, 0.18);
+    background: rgba(255, 255, 255, 0.5);
+    overflow: hidden;
   }
-  .ghost-btn:hover {
-    text-decoration: underline;
+  .onramp-slot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);           /* 8px — clean internal rhythm */
+    padding: var(--sp-3);       /* 12px */
+    transition: background var(--t-base);
+  }
+  .onramp-slot.onramp-active {
+    background: var(--color-pink-mist);
+  }
+  .onramp-slot.dimmed {
+    opacity: 0.38;
+    pointer-events: none;
+    transition: opacity var(--t-slow);
+  }
+  .onramp-label {
+    font-size: var(--text-label);
+    font-weight: var(--fw-label);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--color-ink-faint);
+    margin: 0;
   }
 
+  /* OR divider */
+  .onramp-divider {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);            /* 8px */
+    padding: 0 var(--sp-3);
+    background: var(--color-purple-mist);
+    border-top:    1px solid rgba(147, 51, 234, 0.1);
+    border-bottom: 1px solid rgba(147, 51, 234, 0.1);
+  }
+  .or-line {
+    flex: 1;
+    height: 1px;
+    background: rgba(147, 51, 234, 0.2);
+  }
+  .or-text {
+    font-size: 0.65rem;
+    font-weight: var(--fw-label);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--color-ink-ghost);
+    padding: var(--sp-2) 0;      /* 8px top/bottom — more breathing room */
+  }
+
+  /* Back/clear button */
+  .back-btn {
+    align-self: flex-start;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--color-purple);
+    background: var(--color-purple-mist);
+    border: var(--border-chip) solid rgba(147, 51, 234, 0.22);
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    padding: 0 var(--sp-4);     /* 0 16px */
+    gap: var(--sp-1);
+    transition:
+      background var(--t-base),
+      border-color var(--t-base),
+      transform var(--t-fast),
+      box-shadow var(--t-base);
+  }
+  .back-btn:hover {
+    background: rgba(147, 51, 234, 0.12);
+    border-color: rgba(147, 51, 234, 0.42);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(147, 51, 234, 0.14);
+  }
+  .back-btn:active {
+    transform: translateY(0);
+    box-shadow: none;
+  }
+  .back-btn:focus-visible {
+    outline: 3px solid var(--color-purple);
+    outline-offset: 2px;
+  }
+
+  /* ── Export section ── */
   .export-row {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: var(--sp-2);           /* 8px */
   }
   .export-btn {
     width: 100%;
-    border-radius: 16px;
-    padding: 0.7rem 1rem;
-    font-size: 0.92rem;
-    font-weight: 800;
+    border-radius: var(--radius-lg);  /* 16px */
+    min-height: 48px;                 /* slightly above 44 for premium feel */
+    padding: var(--sp-2) var(--sp-4);
+    font-size: 0.93rem;
+    font-weight: var(--fw-label);
+    letter-spacing: 0.01em;
     cursor: pointer;
-    border: 2px solid transparent;
+    border: var(--border-chip) solid transparent;
     transition:
-      transform 0.1s ease,
-      box-shadow 0.15s ease,
-      background 0.15s ease;
+      transform var(--t-fast),
+      box-shadow var(--t-base),
+      background var(--t-base),
+      border-color var(--t-base);
   }
   .export-btn:active {
     transform: translateY(1px);
   }
-  .export-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    box-shadow: none;
+  .export-btn:focus-visible {
+    outline: 3px solid var(--color-purple);
+    outline-offset: 2px;
   }
+  .export-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  /* Primary CTA: Download — full neo-toybrut raised treatment */
+  .export-btn.download {
+    background: var(--color-purple);
+    color: var(--color-white);
+    border-color: var(--color-purple-deep);
+    box-shadow: var(--shadow-btn-dl);
+  }
+  .export-btn.download:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-btn-dl-hover);
+  }
+  .export-btn.download:not(:disabled):active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 0 rgba(109, 23, 180, 0.4);
+  }
+
+  /* Secondary: Copy SVG — lighter, pink family */
   .export-btn.copy {
-    background: #fce7f3;
-    color: #9d174d;
-    border-color: rgba(244, 114, 182, 0.5);
+    background: rgba(252, 231, 243, 0.85);
+    color: var(--color-pink-dark);
+    border-color: rgba(244, 114, 182, 0.45);
   }
   .export-btn.copy:not(:disabled):hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 0 0 rgba(244, 114, 182, 0.3);
-  }
-  .export-btn.download {
-    background: #9333ea;
-    color: #fff;
-    border-color: #9333ea;
-  }
-  .export-btn.download:not(:disabled):hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 0 0 rgba(147, 51, 234, 0.35);
+    background: rgba(252, 231, 243, 1);
+    box-shadow: var(--shadow-btn-copy-hover);
   }
 
   .export-hint {
-    font-size: 0.72rem;
-    color: #b0a4c0;
+    font-size: var(--text-hint);
+    color: var(--color-ink-ghost);
     text-align: center;
+    font-weight: var(--fw-body);
   }
 </style>

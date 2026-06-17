@@ -2,12 +2,93 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =============================================================
+   ICONMAKEIT — DESIGN TOKENS
+   Soft Neo Toybrut: pastels, chunky borders, playful + polished.
+   8 / 16 / 32 / 64 px spacing system enforced.
+   ALL colour usage must reference these variables — no raw hex.
+   ============================================================= */
 :root {
-  --ds-bg: #f3e8ff;
-  --ds-bg-2: #fce7f3;
-  --ds-ink: #2a2233;
+  /* ── Palette ── */
+  --color-purple-deep:    #6b21a8;
+  --color-purple:         #9333ea;
+  --color-purple-mid:     #a855f7;
+  --color-purple-soft:    rgba(147, 51, 234, 0.12);
+  --color-purple-mist:    rgba(147, 51, 234, 0.06);
+  --color-pink:           #db2777;
+  --color-pink-bright:    #f472b6;
+  --color-pink-soft:      rgba(244, 114, 182, 0.18);
+  --color-pink-mist:      rgba(244, 114, 182, 0.08);
+  --color-ink:            #2a2233;
+  --color-ink-muted:      #6b5f7a;
+  --color-ink-faint:      #9b8fae;
+  --color-ink-ghost:      #b0a4c0;
+  --color-white:          #ffffff;
+  --color-white-glass:    rgba(255, 255, 255, 0.55);
+  --color-white-solid:    rgba(255, 255, 255, 0.92);
+  --color-success:        #15803d;
+  --color-error:          #b91c1c;
+  --color-pink-dark:      #9d174d;
+  --color-lavender-pale:  #f0ebf8;
+  --color-slider-track:   linear-gradient(90deg, #ede9fe 0%, #fbcfe8 100%);
+
+  /* ── Background ── */
+  --ds-bg:    #f3e8ff;
+  --ds-bg-2:  #fce7f3;
+  --ds-ink:   var(--color-ink);
+
+  /* ── Spacing (8px grid) ── */
+  --sp-1:  4px;   /* half-unit — use sparingly */
+  --sp-2:  8px;
+  --sp-3:  12px;
+  --sp-4:  16px;
+  --sp-5:  24px;
+  --sp-6:  32px;
+  --sp-7:  48px;
+  --sp-8:  64px;
+
+  /* ── Border radii ── */
+  --radius-sm:   8px;
+  --radius-md:   12px;
+  --radius-lg:   16px;
+  --radius-xl:   20px;
+  --radius-2xl:  24px;
+  --radius-full: 9999px;
+
+  /* ── Border widths ── */
+  --border-chip:   2px;
+  --border-panel:  3px;
+  --border-stage:  3px;
+
+  /* ── Shadows (soft only — no harsh drop shadows) ── */
+  --shadow-stage:   0 24px 60px -20px rgba(147, 51, 234, 0.28),
+                    0 8px 24px -8px  rgba(147, 51, 234, 0.14);
+  --shadow-panel:   0 8px 32px -8px  rgba(147, 51, 234, 0.10);
+  --shadow-chip-on: 0 4px 0 0        rgba(147, 51, 234, 0.28);
+  --shadow-btn-dl:  0 4px 0 0        rgba(109, 23, 180, 0.35);
+  --shadow-btn-dl-hover: 0 6px 0 0   rgba(109, 23, 180, 0.4);
+  --shadow-btn-copy-hover: 0 4px 0 0 rgba(219, 39, 119, 0.22);
+  --shadow-toast:   0 12px 40px -8px rgba(42, 34, 51, 0.45);
+  --shadow-preset-hover: 0 4px 0 0   rgba(147, 51, 234, 0.18);
+
+  /* ── Transitions ── */
+  --t-fast:   80ms  ease;
+  --t-base:   150ms ease;
+  --t-slow:   250ms ease;
+  --t-spring: 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ── Typography ── */
+  --text-label:  0.7rem;
+  --text-body:   0.85rem;
+  --text-hint:   0.72rem;
+  --fw-label:    800;
+  --fw-body:     600;
+  --fw-heavy:    900;
 }
 
+/* =============================================================
+   BASE
+   ============================================================= */
 html,
 body {
   height: 100%;
@@ -16,11 +97,24 @@ body {
 body {
   margin: 0;
   font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
-  color: var(--ds-ink);
+  color: var(--color-ink);
   background:
     radial-gradient(circle at 20% 10%, var(--ds-bg-2), transparent 55%),
     radial-gradient(circle at 80% 90%, var(--ds-bg-2), transparent 55%),
     var(--ds-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* =============================================================
+   GLOBAL FOCUS RING — one place, no surprises
+   ============================================================= */
+:focus-visible {
+  outline: 3px solid var(--color-purple);
+  outline-offset: 2px;
+}
+/* Wipe focus-visible from elements that draw their own ring */
+button:focus-visible,
+input[type="range"]:focus-visible {
+  outline: none; /* handled per-component with box-shadow or border */
 }
