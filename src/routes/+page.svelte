@@ -56,10 +56,15 @@
   <!-- Controls -->
   <section class="w-full space-y-4">
     <div class="control">
-      <span class="control-label">Character</span>
-      <div class="chips">
+      <span class="control-label" id="lbl-character">Character</span>
+      <div class="chips" role="group" aria-labelledby="lbl-character">
         {#each characters as c}
-          <button class="chip" class:on={character === c} on:click={() => (character = c)}>
+          <button
+            class="chip"
+            class:on={character === c}
+            aria-pressed={character === c}
+            on:click={() => (character = c)}
+          >
             {label(c)}
           </button>
         {/each}
@@ -67,10 +72,15 @@
     </div>
 
     <div class="control">
-      <span class="control-label">Hat</span>
-      <div class="chips">
+      <span class="control-label" id="lbl-hat">Hat</span>
+      <div class="chips" role="group" aria-labelledby="lbl-hat">
         {#each hats as h}
-          <button class="chip" class:on={accessory === h} on:click={() => (accessory = h)}>
+          <button
+            class="chip"
+            class:on={accessory === h}
+            aria-pressed={accessory === h}
+            on:click={() => (accessory = h)}
+          >
             {label(h)}
           </button>
         {/each}
@@ -78,10 +88,15 @@
     </div>
 
     <div class="control">
-      <span class="control-label">Color</span>
-      <div class="chips">
+      <span class="control-label" id="lbl-color">Color</span>
+      <div class="chips" role="group" aria-labelledby="lbl-color">
         {#each themes as t}
-          <button class="chip" class:on={theme === t} on:click={() => pickTheme(t)}>
+          <button
+            class="chip"
+            class:on={theme === t}
+            aria-pressed={theme === t}
+            on:click={() => pickTheme(t)}
+          >
             {label(t)}
           </button>
         {/each}

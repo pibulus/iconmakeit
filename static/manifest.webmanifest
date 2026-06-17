@@ -1,0 +1,13 @@
+{
+  "name": "iconmakeit",
+  "short_name": "iconmakeit",
+  "description": "Dress up a little mascot — pick a character, give it a hat, recolor it.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3e8ff",
+  "theme_color": "#f3e8ff",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
