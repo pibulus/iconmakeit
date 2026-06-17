@@ -41,6 +41,7 @@
   } from "$lib/components/mascot";
   import { iconThemes } from "$lib/mascotThemes";
   import { getTemplateList, loadTemplateSvg } from "$lib/shapes";
+  import { isSupporter } from "$lib/supporterService.js";
 
   const dispatch = createEventDispatcher();
 
@@ -121,7 +122,12 @@
         <!-- On-ramp A: upload a drawing -->
         <div class="onramp-slot" class:onramp-active={usingCustom}>
           <p class="onramp-label">Your drawing</p>
-          <DropZone on:file={onFile} on:traced={onTraced} />
+          <DropZone
+            locked={!$isSupporter}
+            on:file={onFile}
+            on:traced={onTraced}
+            on:locked={() => dispatch("requireContributor", { feature: "trace" })}
+          />
           {#if usingCustom}
             <button
               type="button"

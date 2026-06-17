@@ -20,18 +20,26 @@
 
   import ControlPanel from "$lib/components/panel/ControlPanel.svelte";
   import AnimatedTitle from "$lib/components/AnimatedTitle.svelte";
+  import Footer from "$lib/components/Footer.svelte";
+  import ContributorModal from "$lib/components/ContributorModal.svelte";
+  import AboutModal from "$lib/components/AboutModal.svelte";
   import {
     Mascot,
     setTheme as setEngineTheme,
     CHARACTERS,
   } from "$lib/components/mascot";
   import { iconState } from "$lib/iconState";
+  import { isSupporter } from "$lib/supporterService.js";
   import {
     copyContractSvg,
     downloadIconSet,
     contractToRender,
   } from "$lib/export.js";
   import { iconThemes } from "$lib/mascotThemes";
+
+  // Footer modals
+  let showContributor = false;
+  let showAbout = false;
 
   // Map a named theme to gradient stops for baking templates/recoloured icons.
   function themeStops(name) {
@@ -105,6 +113,13 @@
   }
 
   async function handleDownload(e) {
+    // Downloading the full PNG icon set is a Contributor perk (it's the "ship it"
+    // payoff + costs real server CPU to rasterize). Nudge to the modal if not.
+    if (!$isSupporter) {
+      flash("Downloading the icon set is a Contributor perk 💜");
+      showContributor = true;
+      return;
+    }
     // Prefer a server render (traced PNG); else bake one from the contract + the
     // current gradient (covers shape templates and recoloured icons).
     let renderSvg = $iconState.renderSvg;
@@ -159,13 +174,34 @@
     </div>
 
     <p class="hint">Tap the mascot to make him wiggle</p>
+
+    <footer class="page-footer">
+      <Footer
+        on:showAbout={() => (showAbout = true)}
+        on:showContributor={() => (showContributor = true)}
+      />
+    </footer>
   </main>
 
   <!-- RIGHT: the control panel -->
   <div class="panel-col">
-    <ControlPanel on:copy={handleCopy} on:download={handleDownload} />
+    <ControlPanel
+      on:copy={handleCopy}
+      on:download={handleDownload}
+      on:requireContributor={(e) => {
+        flash(
+          e.detail?.feature === "trace"
+            ? "Tracing your own drawing is a Contributor perk 💜"
+            : "That's a Contributor perk 💜",
+        );
+        showContributor = true;
+      }}
+    />
   </div>
 </div>
+
+<ContributorModal open={showContributor} on:close={() => (showContributor = false)} />
+<AboutModal open={showAbout} on:close={() => (showAbout = false)} />
 
 {#if toast}
   <div class="toast" role="status">{toast}</div>
@@ -276,6 +312,9 @@
     letter-spacing: 0.02em;
     /* Gentle fade-in so it doesn't compete with the mascot */
     animation: fadein-up 0.6s var(--t-slow) both;
+  }
+  .page-footer {
+    margin-top: var(--sp-3, 12px);
   }
   @keyframes fadein-up {
     from { opacity: 0; transform: translateY(4px); }

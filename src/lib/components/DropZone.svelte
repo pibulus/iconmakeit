@@ -17,6 +17,9 @@
   export let endpoint = "/api/trace";
   // Accepted upload types. PNG is the contract; keep it tight but friendly.
   export let accept = "image/png";
+  // When true, dropping a PNG is gated (Contributor perk) — dispatch `locked`
+  // instead of tracing, so the parent can nudge to the Contributor modal.
+  export let locked = false;
 
   let fileInput;
   let dragging = false;
@@ -66,6 +69,10 @@
   }
 
   async function handleFile(file) {
+    if (locked) {
+      dispatch("locked");
+      return;
+    }
     if (!isPng(file)) {
       status = "error";
       errorMsg = "PNG only, please — give me a transparent-ish little drawing.";
