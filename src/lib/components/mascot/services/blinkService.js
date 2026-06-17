@@ -25,6 +25,19 @@ const timers = {
 // Blinking state
 let blinkCounter = 0;
 
+// Active blink config — per-mounted-mascot behavior overrides the base BLINK_CONFIG.
+// The engine renders one mascot at a time (single stage), so a module-level active
+// config is correct and avoids refactoring the singleton timers to per-instance state.
+// initBlinking() sets this from the mascot's resolved behavior; callers read activeBlink().
+let _activeBlink = BLINK_CONFIG;
+function activeBlink() {
+	return _activeBlink;
+}
+/** Set the live blink config (merged over BLINK_CONFIG). Pass null/undefined to reset. */
+export function setActiveBlinkConfig(config) {
+	_activeBlink = config ? { ...BLINK_CONFIG, ...config } : BLINK_CONFIG;
+}
+
 /**
  * Apply eye transforms based on eye position and closed state
  *
@@ -62,7 +75,10 @@ export function initBlinking(elements, config = {}) {
 	if (!isBrowser()) return () => {};
 
 	const { leftEye, rightEye } = elements;
-	const { seed = 0 } = config;
+	const { seed = 0, blink = null } = config;
+
+	// Apply this mascot's blink behavior (frequency/speed/double-chance), if any
+	setActiveBlinkConfig(blink);
 
 	// Set initial counter
 	blinkCounter = 0;
@@ -135,7 +151,7 @@ export function performSingleBlink(elements, onComplete) {
 		if (onComplete) {
 			onComplete();
 		}
-	}, BLINK_CONFIG.SINGLE_DURATION);
+	}, activeBlink().SINGLE_DURATION);
 }
 
 /**
@@ -168,9 +184,9 @@ export function performDoubleBlink(elements, onComplete) {
 				if (onComplete) {
 					onComplete();
 				}
-			}, BLINK_CONFIG.SINGLE_DURATION);
-		}, BLINK_CONFIG.DOUBLE_PAUSE);
-	}, BLINK_CONFIG.SINGLE_DURATION);
+			}, activeBlink().SINGLE_DURATION);
+		}, activeBlink().DOUBLE_PAUSE);
+	}, activeBlink().SINGLE_DURATION);
 }
 
 /**
@@ -232,7 +248,8 @@ export function applyRandomBlinkEffect(elements, config = {}) {
 
 		// Random delay between blinks
 		const random = seedRandom(seed, blinkCounter++, 0, 1);
-		const delay = BLINK_CONFIG.MIN_GAP + random * (BLINK_CONFIG.MAX_GAP - BLINK_CONFIG.MIN_GAP);
+		const cfg = activeBlink();
+		const delay = cfg.MIN_GAP + random * (cfg.MAX_GAP - cfg.MIN_GAP);
 
 		timers.blinkTimeoutId = setTimeout(() => {
 			// Check if still in idle state
@@ -247,7 +264,7 @@ export function applyRandomBlinkEffect(elements, config = {}) {
 			// 2% chance for asymmetric "tripping balls" blink
 			if (blinkTypeRandom < 0.02) {
 				performAsymmetricBlink(elements, () => scheduleNextBlink());
-			} else if (blinkTypeRandom < 0.02 + BLINK_CONFIG.DOUBLE_CHANCE) {
+			} else if (blinkTypeRandom < 0.02 + activeBlink().DOUBLE_CHANCE) {
 				performDoubleBlink(elements, () => scheduleNextBlink());
 			} else {
 				performSingleBlink(elements, () => scheduleNextBlink());
@@ -405,6 +422,7 @@ export function cleanupBlinking() {
 // Export the blink service
 export default {
 	initBlinking,
+	setActiveBlinkConfig,
 	applyEyeTransforms,
 	performSingleBlink,
 	performDoubleBlink,

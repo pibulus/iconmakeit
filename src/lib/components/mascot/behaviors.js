@@ -72,13 +72,20 @@ export function getBehavior(character) {
 }
 
 /**
- * Merge a character's behavior multipliers into the shared base config. Returns a
- * config object shaped like animationConfig's exports, that the blink / wobble /
- * eye-tracking services can read instead of the raw globals — so one character
- * blinks sleepy and another snappy, all off the same base timings.
+ * Merge behavior multipliers into the shared base config. Returns a config object
+ * shaped like animationConfig's exports, that the blink / wobble / eye-tracking
+ * services read instead of the raw globals — so one character blinks sleepy and
+ * another snappy, all off the same base timings.
+ *
+ * Accepts either a character name (string → its named profile) OR a behavior
+ * object (partial overrides merged over DEFAULT_BEHAVIOR), so live tuner sliders
+ * flow straight through.
  */
-export function resolveBehavior(character) {
-  const b = getBehavior(character);
+export function resolveBehavior(input) {
+  const b =
+    typeof input === 'string' || input == null
+      ? getBehavior(input)
+      : { ...DEFAULT_BEHAVIOR, ...input };
   return {
     mood: b.mood,
     blink: {

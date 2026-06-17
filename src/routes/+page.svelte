@@ -124,6 +124,7 @@
             bind:this={mascot}
             character={stageCharacter}
             {accessory}
+            behavior={$iconState.behavior}
             ariaLabel="Your mascot"
             on:activate={() => mascot?.pulse()}
           />

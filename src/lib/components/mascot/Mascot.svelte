@@ -15,6 +15,7 @@
 	import { buildMascotPersonality } from './personality.js';
 	import { getAccessory } from './accessories.js';
 	import { getCharacterUrl } from './characters.js';
+	import { resolveBehavior, getBehavior } from './behaviors.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -42,6 +43,11 @@
 	export let accessoryOffsetY = 0;
 	// Which character art to render (art/<name>.svg). Default: first available.
 	export let character = 'ghost';
+
+	// Per-mascot behavior — individuation via MOTION (blink/eye-follow/colour), not geometry.
+	// Pass a behavior-overrides object (partial, from the tuner) to override the character's
+	// named profile; null = use the character's profile (BEHAVIOR_PROFILES[character]).
+	export let behavior = null;
 	const mascotInstanceId = Symbol('mascot-instance');
 	let mascotSvg;
 	let spinPivotElement;
@@ -67,6 +73,14 @@
 	$: gradientId = getGradientId(currentTheme);
 	$: accessorySvg = getAccessory(accessory).svg;
 	$: mascotPathsUrl = getCharacterUrl(character);
+
+	// Live behavior tuning: when the tuner sliders (or character) change, push the new
+	// blink config to the running blink service so the preview updates without a remount.
+	// (Eye-tracking intensity is applied at init; blink frequency/speed is the visible knob.)
+	$: if (fullyReady && browser) {
+		const beh = { ...getBehavior(character), ...(behavior || {}) };
+		blinkService.setActiveBlinkConfig(resolveBehavior(beh).blink);
+	}
 	$: specialAnimationClass =
 		$mascotState.current === ANIMATION_STATES.EASTER_EGG && $mascotState.specialAnimation
 			? `mascot-special-${$mascotState.specialAnimation}`
@@ -227,18 +241,23 @@
 			});
 
 			// Initialize blink service
+			// Resolve this mascot's behavior (named profile + any live overrides from the tuner)
+			const beh = { ...getBehavior(character), ...(behavior || {}) };
+			const resolved = resolveBehavior(beh);
+
 			const cleanupBlinks = blinkService.initBlinking(elements, {
-				seed
+				seed,
+				blink: resolved.blink // blink frequency/speed/double-chance per behavior
 			});
 
-			// Initialize Eye Tracking Service
+			// Initialize Eye Tracking Service — eye-follow intensity scales with behavior
 			eyeTracker = createEyeTracking({
 				debug: debug, // Pass the debug prop
-				eyeSensitivity: EYE_CONFIG.SMOOTHING,
+				eyeSensitivity: Math.min(1, EYE_CONFIG.SMOOTHING * (beh.eyeSmoothing ?? 1)),
 				maxDistanceX: EYE_CONFIG.X_DIVISOR,
 				maxDistanceY: EYE_CONFIG.Y_DIVISOR,
-				maxXMovement: EYE_CONFIG.X_MULTIPLIER,
-				maxYMovement: EYE_CONFIG.Y_MULTIPLIER
+				maxXMovement: EYE_CONFIG.X_MULTIPLIER * (beh.eyeTracking ?? 1),
+				maxYMovement: EYE_CONFIG.Y_MULTIPLIER * (beh.eyeTracking ?? 1)
 			});
 			// Initialize with the main mascot SVG container (for getBoundingClientRect)
 			eyeTracker.initialize(mascotSvg);
