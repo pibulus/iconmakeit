@@ -147,6 +147,25 @@
 
 <svelte:head>
   <title>iconmakeit — make a little guy, ship a whole icon set</title>
+  <!-- Structured data: richer search results / app listing -->
+  {@html `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "iconmakeit",
+    url: "https://iconmakeit.app/",
+    description:
+      "Make a little guy, ship a whole icon set. Draw it, drop a PNG, or pick a shape — then dress it up and export every size you need.",
+    applicationCategory: "DesignApplication",
+    operatingSystem: "Any (web)",
+    image: "https://iconmakeit.app/og-image.png",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "AUD",
+      description: "Free to play; Contributor unlocks for $9/year.",
+    },
+    author: { "@type": "Person", name: "Pablo Alvarado" },
+  })}<\/script>`}
 </svelte:head>
 
 <div class="page">

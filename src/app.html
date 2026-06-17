@@ -7,21 +7,29 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
 
-    <!-- Icons (icon-192/512 + og-image generated once the mascot art is final) -->
+    <!-- Icons -->
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="%sveltekit.assets%/icon-192.png" />
+    <link rel="icon" href="%sveltekit.assets%/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
     <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
 
     <!-- Primary meta -->
     <title>iconmakeit — make a little guy, ship a whole icon set</title>
-    <meta name="author" content="Pablo" />
+    <meta name="author" content="Pablo Alvarado" />
     <meta name="application-name" content="iconmakeit" />
+    <meta name="apple-mobile-web-app-title" content="iconmakeit" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#f3e8ff" />
+    <meta name="theme-color" content="#f6f2fc" />
+    <meta
+      name="keywords"
+      content="icon maker, app icon generator, favicon generator, PWA icons, mascot maker, SVG icon, icon set, PNG to SVG"
+    />
     <link rel="canonical" href="https://iconmakeit.app/" />
     <meta
       name="description"
-      content="Drop a drawing, pick a mascot, or start from a shape — then dress it up and ship the icon set. PNG, SVG, all sizes, in seconds."
+      content="Make a little guy, ship a whole icon set. Draw it, drop a PNG, or pick a shape — then dress it up and export every size you need. SVG plus a full PWA icon set in seconds. Free to play."
     />
 
     <!-- Open Graph -->
@@ -30,23 +38,25 @@
     <meta property="og:title" content="iconmakeit — make a little guy, ship a whole icon set" />
     <meta
       property="og:description"
-      content="Drop a drawing or pick a mascot, dress it up, export a full icon set. PNG and SVG in every size, in seconds."
+      content="Draw it, drop a PNG, or pick a shape — dress it up and export a whole icon set. SVG + every PWA size in seconds. Free to play."
     />
     <meta property="og:url" content="https://iconmakeit.app/" />
     <meta property="og:image" content="https://iconmakeit.app/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A cute mascot character made with iconmakeit" />
+    <meta property="og:image:alt" content="iconmakeit — a cute ghost mascot beside the wordmark and tagline" />
+    <meta property="og:locale" content="en_AU" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="iconmakeit — make a little guy, ship a whole icon set" />
     <meta
       name="twitter:description"
-      content="Drop a drawing or pick a mascot, dress it up, export a full icon set. PNG and SVG in every size, in seconds."
+      content="Draw it, drop a PNG, or pick a shape — dress it up and export a whole icon set. SVG + every PWA size in seconds. Free to play."
     />
     <meta name="twitter:image" content="https://iconmakeit.app/og-image.png" />
-    <meta name="twitter:image:alt" content="A cute mascot character made with iconmakeit" />
+    <meta name="twitter:image:alt" content="iconmakeit — a cute ghost mascot beside the wordmark and tagline" />
 
     %sveltekit.head%
   </head>
