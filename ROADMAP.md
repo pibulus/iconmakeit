@@ -1,0 +1,30 @@
+# iconmakeit — Roadmap 🎨
+
+Living candidate list. North star: **make a little guy and ship a whole icon set in
+seconds — drop a drawing or pick a mascot, dress it up, export.**
+
+## ✅ v1 (built — leveled up well, not deployed yet)
+- Visual factory: ControlPanel (drop-zone → character → hat → gradient → behavior →
+  export), big live mascot STAGE
+- **PNG → SVG trace** via `/api/trace` (returns the family-contract SVG)
+- Export: copy contract SVG, download full **icon set**, component snippet
+- Character × accessory × theme, live recolour, full SEO/OG
+
+## 🎯 v2 candidates
+- **Deploy to iconmakeit.app** (Porkbun → Cloudflare → Pi)
+- **Icons** for the app itself from a default mascot
+- **More characters + hats** in the shared kit (everything benefits — it's the source)
+- **Export presets** — favicon bundle, PWA manifest icons, Apple touch set, social og
+  card, all in one zip (it already does icon sets — make the presets one-click)
+- **Shareable link** — encode the character/hat/theme in a URL so a "little guy" is shareable
+- **Mascot → the family pipeline** — "make a mascot here, get the `mascot-paths.svg`
+  ready to drop into a new family app" (closes the loop: iconmakeit feeds the factory)
+- **Contributor**: premium hat/character packs, higher-res exports, brand-colour palettes
+- Real checkout (shared family supporter system)
+
+## ✋ Not doing
+Server-side rendering of icons (it's all client-side), accounts.
+
+---
+_Part of the drag-into-mascot family — and the art source for the whole kit.
+See `apps/_ideas/`._
