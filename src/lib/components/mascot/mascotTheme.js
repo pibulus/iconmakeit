@@ -81,6 +81,18 @@ export function getThemeNames() {
   return Object.keys(PALETTES);
 }
 
+/**
+ * Register (or replace) a SINGLE palette by name without wiping the others, then
+ * rebuild the gradient defs. Used for live custom gradients — drives the same
+ * render path as the named themes, so a custom theme recolors the mascot exactly
+ * like a preset. Pair with setTheme(name) to make it current.
+ */
+export function registerMascotTheme(name, palette) {
+  if (!name || !palette) return;
+  PALETTES = { ...PALETTES, [name]: palette };
+  rebuildGradientDefs(PALETTES);
+}
+
 function sanitizeTheme(themeName) {
   return PALETTES[themeName] ? themeName : FALLBACK_THEME;
 }

@@ -14,6 +14,7 @@ export { Mascot, DisplayMascot, GradientDefs };
 // Theme API — define your palettes + drive the current theme.
 export {
   defineMascotThemes,
+  registerMascotTheme,
   setTheme,
   theme,
   ensureMascotThemeStyles,

@@ -189,10 +189,13 @@
       on:copy={handleCopy}
       on:download={handleDownload}
       on:requireContributor={(e) => {
+        const f = e.detail?.feature;
         flash(
-          e.detail?.feature === "trace"
+          f === "trace"
             ? "Tracing your own drawing is a Contributor perk 💜"
-            : "That's a Contributor perk 💜",
+            : f === "colors"
+              ? "Custom colours are a Contributor perk 💜"
+              : "That's a Contributor perk 💜",
         );
         showContributor = true;
       }}

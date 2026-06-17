@@ -37,3 +37,48 @@ export const iconThemes = {
     shadowColor: "rgba(255,120,190,0.3)", shadowColorBright: "rgba(200,140,240,0.4)", shadowColorBrightest: "rgba(140,180,255,0.5)",
   },
 };
+
+// ---------------------------------------------------------------------------
+// Custom gradient: build a full mascot palette from just two stops (start → end).
+// Interpolates the intermediate stops, derives "bright" variants + glow/shadow,
+// so a 2-colour pick drives the exact same render path as the named themes.
+// ---------------------------------------------------------------------------
+function hexToRgb(hex) {
+  const h = String(hex).replace("#", "");
+  const n = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) || 0);
+}
+function rgbToHex([r, g, b]) {
+  return "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+}
+function mix(a, b, t) {
+  const ca = hexToRgb(a), cb = hexToRgb(b);
+  return rgbToHex(ca.map((v, i) => v + (cb[i] - v) * t));
+}
+function brighten(hex, amt = 0.12) {
+  return rgbToHex(hexToRgb(hex).map((v) => v + (255 - v) * amt));
+}
+function rgba(hex, a) {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+/** Build a complete mascot palette from a start + end colour. */
+export function paletteFromStops(start, end) {
+  const mid1 = mix(start, end, 0.25);
+  const mid2 = mix(start, end, 0.5);
+  const mid3 = mix(start, end, 0.75);
+  return {
+    start, startBright: brighten(start),
+    mid1, mid1Bright: brighten(mid1),
+    mid2, mid2Bright: brighten(mid2),
+    mid3, mid3Bright: brighten(mid3),
+    end, endBright: brighten(end),
+    glowPrimary: rgba(start, 1),
+    glowSecondary: rgba(mid2, 0.9),
+    glowTertiary: rgba(end, 0.8),
+    shadowColor: rgba(mid2, 0.3),
+    shadowColorBright: rgba(mid2, 0.4),
+    shadowColorBrightest: rgba(end, 0.5),
+  };
+}

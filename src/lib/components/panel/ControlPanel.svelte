@@ -29,6 +29,7 @@
     setAccessories,
     setAccessoryScale,
     setTheme,
+    setCustomGradient,
     setBehaviorOverrides,
     resetState,
   } from "$lib/iconState";
@@ -38,12 +39,37 @@
     getAccessoryNames,
     getAccessory,
     DEFAULT_BEHAVIOR,
+    registerMascotTheme,
+    setTheme as setEngineTheme,
   } from "$lib/components/mascot";
-  import { iconThemes } from "$lib/mascotThemes";
+  import { iconThemes, paletteFromStops } from "$lib/mascotThemes";
   import { getTemplateList, loadTemplateSvg } from "$lib/shapes";
   import { isSupporter } from "$lib/supporterService.js";
 
   const dispatch = createEventDispatcher();
+
+  // --- custom gradient (Contributor perk) ------------------------------------
+  const CUSTOM_THEME = "__custom__";
+  let customStart = "#7c5cdb";
+  let customEnd = "#c969a8";
+  $: usingCustomGradient = $iconState.theme === CUSTOM_THEME;
+
+  function applyCustomGradient() {
+    // Build a full palette from the two stops, register it as a live theme, make
+    // it current, and stash the stops so export bakes the same gradient.
+    registerMascotTheme(CUSTOM_THEME, paletteFromStops(customStart, customEnd));
+    setEngineTheme(CUSTOM_THEME);
+    setTheme(CUSTOM_THEME);
+    setCustomGradient(`${customStart},${customEnd}`);
+  }
+
+  function onCustomColor() {
+    if (!$isSupporter) {
+      dispatch("requireContributor", { feature: "colors" });
+      return;
+    }
+    applyCustomGradient();
+  }
 
   // --- picker options --------------------------------------------------------
   const characters = getCharacterNames();
@@ -217,10 +243,39 @@
       <Picker
         label="Gradient"
         options={themes}
-        value={$iconState.customGradient ? null : $iconState.theme}
+        value={usingCustomGradient ? null : $iconState.theme}
         columns={2}
         on:change={(e) => setTheme(e.detail)}
       />
+
+      <!-- Custom colours (Contributor perk) -->
+      <div class="custom-gradient" class:on={usingCustomGradient}>
+        <span class="custom-label">
+          Custom colours
+          {#if !$isSupporter}<span class="lock-tag">💜 Contributor</span>{/if}
+        </span>
+        <div class="swatches">
+          <label class="swatch">
+            <input
+              type="color"
+              bind:value={customStart}
+              on:input={onCustomColor}
+              aria-label="Gradient start colour"
+            />
+            <span>Start</span>
+          </label>
+          <span class="arrow" aria-hidden="true">→</span>
+          <label class="swatch">
+            <input
+              type="color"
+              bind:value={customEnd}
+              on:input={onCustomColor}
+              aria-label="Gradient end colour"
+            />
+            <span>End</span>
+          </label>
+        </div>
+      </div>
     </section>
 
     <div class="rule"></div>
@@ -363,6 +418,66 @@
     width: 100%;
     accent-color: var(--color-purple);
     cursor: pointer;
+  }
+
+  .custom-gradient {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2, 8px);
+    padding: var(--sp-3, 12px);
+    border: 2px dashed var(--color-purple-soft, rgba(124, 92, 219, 0.25));
+    border-radius: var(--radius-lg, 16px);
+  }
+  .custom-gradient.on {
+    border-style: solid;
+    border-color: var(--color-purple, #7c5cdb);
+    background: var(--color-purple-mist, rgba(124, 92, 219, 0.06));
+  }
+  .custom-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2, 8px);
+    font-size: var(--text-label, 0.7rem);
+    font-weight: var(--fw-label, 800);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--color-ink-faint, #9a90ad);
+  }
+  .lock-tag {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--color-purple, #7c5cdb);
+  }
+  .swatches {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3, 12px);
+  }
+  .swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--color-ink-muted, #6a6080);
+    cursor: pointer;
+  }
+  .swatch input[type="color"] {
+    width: 48px;
+    height: 40px;
+    border: 2px solid var(--color-ink, #2b2440);
+    border-radius: var(--radius-md, 12px);
+    padding: 2px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .arrow {
+    color: var(--color-ink-faint, #9a90ad);
+    font-weight: 900;
   }
 
   /* Decorative section rule */
