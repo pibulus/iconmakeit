@@ -4,6 +4,8 @@ The center-of-truth icon machine for the SoftStack mascot family — and a cute,
 shareable webapp face on top. Drop a drawing or pick a shape, dress it up, and
 ship a full PWA icon set in seconds.
 
+![iconmakeit](docs/media/screenshot-hero.png)
+
 ## The one lesson
 
 > **Copy the parts that don't change. Trace the one part that does.**
@@ -27,8 +29,8 @@ The stage and export pipeline do not care which on-ramp you used.
 | On-ramp | How | When to use |
 |---|---|---|
 | Drop a PNG | Upload your drawing; `/api/trace` runs `make-icon.sh`, returns contract + render SVG | You drew a unique silhouette |
-| Pick a roster character | Select `ghost` or `gravestone` from the built-in library | Quick test or franchise characters |
-| Pick a shape template | Choose from 8 pre-authored shapes (circle, squircle, blob, shield, etc.) | No drawing, just want a styled icon |
+| Pick a shape template | Choose from 8 pre-authored shapes (circle, squircle, blob, shield, tag, capsule, heart, rounded-square) | No drawing, just want a styled icon |
+| Pick a signature mascot | Select `ghost` or `gravestone` from the built-in library | Franchise characters / quick test |
 
 ## Quickstart — webapp
 
@@ -136,9 +138,12 @@ The behavior sliders in the webapp expose these as real-time multipliers.
 
 Modular hats and face adornments authored in the same 1024 viewBox, layered
 above the body but inside the wobble group (they ride the float with the mascot).
-Built-in: `none`, `pirate-patch`, `top-hat`, `party-hat`, `cowboy-hat`,
-`sombrero`, `beanie`, `pipe`, `moustache`, `monocle`, `head-mirror`.
+Built-in: `pirate-patch`, `top-hat`, `party-hat`, `cowboy-hat`, `sombrero`,
+`beanie`, `pipe`, `moustache`, `monocle`, `head-mirror`.
 
+They **stack** — `<Mascot>` accepts an array, so you can wear a sombrero *and* a
+moustache at once. The webapp's "Accessories — mix & match" picker is multi-select,
+and an **accessory-size slider** (`accessoryScale`, 0.6–1.6×) scales them in place.
 Each accessory can declare a `personality` tag to nudge the mascot's mood when
 worn. Positions are auto-adjusted per character via `anchors.js`.
 
@@ -178,4 +183,6 @@ SvelteKit (Svelte 4 syntax) · Tailwind + DaisyUI · `@sveltejs/adapter-node`
 
 ## Screenshots
 
-<!-- TODO: add screenshots after first deploy -->
+Stack accessories, tune behaviour, pick a gradient — all live:
+
+![mix and match accessories](docs/media/screenshot-accessories.png)
