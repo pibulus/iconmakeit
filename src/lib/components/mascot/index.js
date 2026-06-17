@@ -25,6 +25,24 @@ export {
 // Accessory ("new hat") wardrobe.
 export { ACCESSORIES, getAccessory, getAccessoryNames } from "./accessories.js";
 
+// Accessory anchoring — sits hats/patches/moustaches right on ANY silhouette.
+export {
+  REFERENCE_ANCHORS,
+  CHARACTER_ANCHORS,
+  autoAnchors,
+  getAnchors,
+  accessoryTransform,
+} from "./anchors.js";
+
+// Behavior profiles — per-mascot character via motion (blink/wobble/eye-follow/
+// colour), never geometry.
+export {
+  DEFAULT_BEHAVIOR,
+  BEHAVIOR_PROFILES,
+  getBehavior,
+  resolveBehavior,
+} from "./behaviors.js";
+
 // Character roster (swappable art).
 export { CHARACTERS, getCharacterNames, getCharacterUrl } from "./characters.js";
 
