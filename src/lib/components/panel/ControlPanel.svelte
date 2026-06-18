@@ -42,56 +42,82 @@
     setTheme as setEngineTheme,
   } from "$lib/components/mascot";
   import { iconThemes, paletteFromStops } from "$lib/mascotThemes";
-  import { BASE_SHAPES, buildShapeContract } from "$lib/shapeEngine.js";
+  import { BASE_SHAPES, SHAPE_ORDER, buildShapeContract } from "$lib/shapeEngine.js";
   import { isSupporter } from "$lib/supporterService.js";
 
   const dispatch = createEventDispatcher();
 
-  // --- generative shape (base feel + live morph sliders) ---------------------
-  const SHAPE_BASES = [
-    { value: "round", label: "Round" },
-    { value: "squarish", label: "Squarish" },
-    { value: "blob", label: "Blob" },
-    { value: "heart", label: "Heart" },
-    { value: "star", label: "Star" },
-  ];
+  // --- generative shape (base feel + per-shape morph sliders) ----------------
+  // Chips come from the engine's SHAPE_ORDER (6 = balanced grid).
+  const SHAPE_BASES = SHAPE_ORDER.map((value) => ({
+    value,
+    label: value[0].toUpperCase() + value.slice(1),
+  }));
+  // Slider display config. Each shape's BASE_SHAPES.sliders picks which appear,
+  // and BASE_SHAPES.labels can rename one (e.g. roundness → "Spikiness" for star).
+  const SLIDER_DEFS = {
+    roundness: { min: 0, max: 1, step: 0.02, label: "Roundness" },
+    squish: { min: 0, max: 1, step: 0.02, label: "Squish" },
+    wonk: { min: 0, max: 1, step: 0.02, label: "Wonk" },
+    points: { min: 3, max: 8, step: 1, label: "Points" },
+  };
+
   // Live shape params — seeded from the active shape or the "round" base.
   let shapeBase = $iconState.shape?.base ?? "round";
-  let shapeKind = BASE_SHAPES[shapeBase]?.kind ?? "super";
-  let roundness = $iconState.shape?.roundness ?? BASE_SHAPES.round.roundness;
-  let squish = $iconState.shape?.squish ?? BASE_SHAPES.round.squish;
-  let wonk = $iconState.shape?.wonk ?? BASE_SHAPES.round.wonk;
+  let params = {
+    roundness: $iconState.shape?.roundness ?? BASE_SHAPES_DEF("round").roundness,
+    squish: $iconState.shape?.squish ?? BASE_SHAPES_DEF("round").squish,
+    wonk: $iconState.shape?.wonk ?? BASE_SHAPES_DEF("round").wonk,
+    points: $iconState.shape?.points ?? 5,
+  };
+
+  function BASE_SHAPES_DEF(b) {
+    return BASE_SHAPES[b] ?? BASE_SHAPES.round;
+  }
 
   $: usingShape = !!$iconState.shape;
+  // Which sliders this shape exposes, with per-shape label overrides.
+  $: activeSliders = (BASE_SHAPES_DEF(shapeBase).sliders ?? [
+    "roundness",
+    "squish",
+    "wonk",
+  ]).map((id) => ({
+    id,
+    ...SLIDER_DEFS[id],
+    label: BASE_SHAPES_DEF(shapeBase).labels?.[id] ?? SLIDER_DEFS[id].label,
+  }));
 
-  // Keep the local slider vars in sync if the store's shape changes externally
-  // (e.g. "Clear drawing" resets to BRAND_SHAPE) so the sliders don't show stale
-  // values. Guard so we don't clobber live drags (only sync on a real base swap).
+  // Sync local vars if the store's shape changes externally (e.g. "Clear" reset).
   $: if ($iconState.shape && $iconState.shape.base !== shapeBase) {
     shapeBase = $iconState.shape.base ?? "round";
-    shapeKind = $iconState.shape.kind ?? BASE_SHAPES[shapeBase]?.kind ?? "super";
-    roundness = $iconState.shape.roundness;
-    squish = $iconState.shape.squish;
-    wonk = $iconState.shape.wonk;
+    params = {
+      roundness: $iconState.shape.roundness,
+      squish: $iconState.shape.squish,
+      wonk: $iconState.shape.wonk,
+      points: $iconState.shape.points ?? 5,
+    };
   }
 
   function pushShape() {
-    const shape = { base: shapeBase, kind: shapeKind, roundness, squish, wonk };
-    setShape({ shape, contractSvg: buildShapeContract({ kind: shapeKind, roundness, squish, wonk }) });
+    const kind = BASE_SHAPES_DEF(shapeBase).kind ?? "super";
+    const shape = { base: shapeBase, kind, ...params };
+    setShape({ shape, contractSvg: buildShapeContract({ kind, ...params }) });
   }
 
   function pickBase(base) {
     shapeBase = base;
-    const b = BASE_SHAPES[base] ?? BASE_SHAPES.round;
-    shapeKind = b.kind ?? "super";
-    roundness = b.roundness;
-    squish = b.squish;
-    wonk = b.wonk;
+    const b = BASE_SHAPES_DEF(base);
+    params = {
+      roundness: b.roundness,
+      squish: b.squish,
+      wonk: b.wonk,
+      points: b.points ?? 5,
+    };
     pushShape();
   }
 
-  function onMorph() {
-    // Slider moved — regenerate the silhouette live (keep the current base's kind).
+  function onMorph(id, value) {
+    params = { ...params, [id]: parseFloat(value) };
     pushShape();
   }
 
@@ -223,18 +249,19 @@
           />
           {#if usingShape}
             <div class="morph">
-              <label class="morph-row">
-                <span>Roundness</span>
-                <input type="range" min="0" max="1" step="0.02" bind:value={roundness} on:input={onMorph} />
-              </label>
-              <label class="morph-row">
-                <span>Squish</span>
-                <input type="range" min="0" max="1" step="0.02" bind:value={squish} on:input={onMorph} />
-              </label>
-              <label class="morph-row">
-                <span>Wonk</span>
-                <input type="range" min="0" max="1" step="0.02" bind:value={wonk} on:input={onMorph} />
-              </label>
+              {#each activeSliders as s (s.id)}
+                <label class="morph-row">
+                  <span>{s.label}</span>
+                  <input
+                    type="range"
+                    min={s.min}
+                    max={s.max}
+                    step={s.step}
+                    value={params[s.id]}
+                    on:input={(e) => onMorph(s.id, e.currentTarget.value)}
+                  />
+                </label>
+              {/each}
             </div>
           {/if}
         </div>

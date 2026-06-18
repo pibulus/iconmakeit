@@ -24,16 +24,47 @@ const CX = 512;
 const CY = 512;
 const BASE = 360; // neutral half-extent (≈720 across — chunky outline brings it to ~820)
 
-// Base presets seed sensible slider positions + a `kind` the radius function uses.
-// round/squarish/blob = the superellipse family (engine's bread & butter).
-// heart/star = polar shapes the superellipse CAN'T make — still squish/wonk-able.
+// Base presets: a `kind` the point function dispatches on, seed slider values,
+// and `sliders` — which controls actually DO something for that shape (so the UI
+// shows only the relevant ones; e.g. Roundness is meaningless on a blob, "Points"
+// only matters for a star). label overrides rename a slider per shape.
+//   Universal sliders: roundness, squish, wonk.
+//   Star adds: points (3..8 via the same 'roundness' slider repurposed) — handled
+//   by the per-shape slider map below.
 export const BASE_SHAPES = {
-  round: { kind: "super", roundness: 1.0, squish: 0.5, wonk: 0.0 },
-  squarish: { kind: "super", roundness: 0.18, squish: 0.5, wonk: 0.0 },
-  blob: { kind: "super", roundness: 0.85, squish: 0.5, wonk: 0.55 },
-  heart: { kind: "heart", roundness: 0.5, squish: 0.5, wonk: 0.0 },
-  star: { kind: "star", roundness: 0.5, squish: 0.5, wonk: 0.0 },
+  round: {
+    kind: "super", roundness: 1.0, squish: 0.5, wonk: 0.2,
+    sliders: ["roundness", "squish", "wonk"],
+  },
+  squarish: {
+    kind: "super", roundness: 0.15, squish: 0.5, wonk: 0.0,
+    sliders: ["roundness", "squish", "wonk"],
+  },
+  pill: {
+    kind: "super", roundness: 1.0, squish: 0.8, wonk: 0.0,
+    sliders: ["roundness", "squish", "wonk"],
+  },
+  blob: {
+    kind: "super", roundness: 0.9, squish: 0.5, wonk: 0.6,
+    // roundness barely matters once it's a wobbly blob — expose squish + wonk.
+    sliders: ["squish", "wonk"],
+  },
+  heart: {
+    kind: "heart", roundness: 0.5, squish: 0.5, wonk: 0.0,
+    // roundness = how deep the dip / how sharp the point; squish + wonk too.
+    sliders: ["roundness", "squish", "wonk"],
+    labels: { roundness: "Cuteness" },
+  },
+  star: {
+    kind: "star", roundness: 0.35, squish: 0.5, wonk: 0.0, points: 5,
+    // roundness = spiky↔soft; points = how many; squish stretches; wonk wobbles.
+    sliders: ["roundness", "points", "squish", "wonk"],
+    labels: { roundness: "Spikiness" },
+  },
 };
+
+// Display order of the chips (6 = balanced 2×3 grid).
+export const SHAPE_ORDER = ["round", "squarish", "pill", "blob", "heart", "star"];
 
 // Map roundness 0..1 → superellipse exponent n (square→circle).
 // 0 → n≈8 (very square/squircle), 1 → n=2 (circle).
@@ -64,6 +95,7 @@ export function generateShapePath(p = {}) {
   const squish = clamp01(p.squish ?? 0.5);
   const wonk = clamp01(p.wonk ?? 0);
   const seed = p.seed ?? 7;
+  const points = Math.max(3, Math.min(8, Math.round(p.points ?? 5)));
 
   const n = roundnessToN(roundness);
   // squish 0.5 = neutral; <0.5 taller, >0.5 wider. Keep area roughly constant.
@@ -85,11 +117,14 @@ export function generateShapePath(p = {}) {
   a = Math.min(a, (CX - MARGIN) / (wobbleRoom * heartBulge));
   b = Math.min(b, (CY - MARGIN) / wobbleRoom);
 
-  const STEPS = kind === "star" ? 120 : 96;
+  // For stars, sample a whole-number multiple of 2×points so vertices land EXACTLY
+  // on every tip and notch — that's what lets spiky stars actually read spiky
+  // (otherwise the sampler misses the tips and the smoother rounds them away).
+  const STEPS = kind === "star" ? points * 2 * 12 : 96;
   const pts = [];
   for (let i = 0; i < STEPS; i++) {
     const theta = (i / STEPS) * Math.PI * 2 - Math.PI / 2; // start at top
-    let [x, y] = shapePoint(kind, theta, { n, a, b, roundness });
+    let [x, y] = shapePoint(kind, theta, { n, a, b, roundness, points });
     if (wonk > 0) {
       // radius wobble — pseudo-random phase per lobe so it's organic, not a gear
       const w = 1 + amp * Math.sin(lobes * theta + seed) * 0.7
@@ -99,47 +134,56 @@ export function generateShapePath(p = {}) {
     }
     pts.push([CX + x, CY + y]);
   }
-  return smoothClosedPath(pts);
+  // Star tips stay crisp with lighter smoothing; everything else gets the full
+  // Catmull-Rom for buttery curves. Tension scales with spikiness.
+  const tension = kind === "star" ? 0.18 + roundness * 0.4 : 1;
+  return smoothClosedPath(pts, tension);
 }
 
-// Point at angle θ for a given shape kind. heart/star are polar shapes the
-// superellipse can't make; roundness softens the star's points / heart's dip.
-function shapePoint(kind, theta, { n, a, b, roundness }) {
+// Point at angle θ for a given shape kind. Every shape now USES its relevant
+// params (heart: roundness=cuteness; star: roundness=spikiness + points count).
+function shapePoint(kind, theta, { n, a, b, roundness, points }) {
   if (kind === "heart") {
-    // Chubby/cute heart: standard parametric heart but widened + vertically
-    // compressed so the lobes read round and the bottom point is soft, not spiky.
+    // Parametric heart, with roundness driving cute↔classic: high roundness =
+    // wider lobes + a softer, higher bottom point (chubby); low = taller, pointier.
     const t = theta + Math.PI / 2; // re-zero so the dip is at top
     const hx = 16 * Math.pow(Math.sin(t), 3);
     const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-    // 1.18 wider, 0.86 shorter = rounder + chubbier; centred in the box.
-    return [(hx / 17) * a * 1.18, (-hy / 17) * b * 0.86 - b * 0.06];
+    const widen = 1.05 + roundness * 0.28; // 1.05 → 1.33 wider lobes as cuteness ↑
+    const squashY = 0.74 + roundness * 0.2; // 0.74 → 0.94 shorter as cuteness ↑
+    return [(hx / 17) * a * widen, (-hy / 17) * b * squashY - b * 0.06];
   }
   if (kind === "star") {
-    // 5-point star via radius oscillation; roundness sets how deep the notches go.
-    const points = 5;
-    const inner = 0.42 + roundness * 0.32; // 0.42 (spiky) → 0.74 (soft)
-    const k = (Math.cos(points * theta) + 1) / 2; // 0..1 peaks at points
-    const rr = (inner + (1 - inner) * k);
+    // N-point star. roundness=spikiness: 0 = deep notches (very spiky), 1 = shallow
+    // (soft puffy star). points = how many arms. Sharp tips preserved by the
+    // sampler putting vertices exactly on peaks/valleys + no over-smoothing.
+    const p = points ?? 5;
+    const inner = 0.4 + roundness * 0.42; // 0.4 spiky → 0.82 soft
+    const k = (Math.cos(p * theta) + 1) / 2; // 1 at arm tips, 0 in the notches
+    const rr = inner + (1 - inner) * k;
     return [Math.cos(theta) * a * rr, Math.sin(theta) * b * rr];
   }
   // default: superellipse
   return superPoint(theta, n, a, b);
 }
 
-// Catmull-Rom → cubic bézier for a smooth closed loop through pts.
-function smoothClosedPath(pts) {
+// Catmull-Rom → cubic bézier for a smooth closed loop. `tension` 0..1 scales the
+// control-handle length: 1 = full buttery curves; low values pull handles in so
+// vertices read as sharper corners (lets star tips stay pointed).
+function smoothClosedPath(pts, tension = 1) {
   const n = pts.length;
   const r = (v) => Math.round(v * 10) / 10;
+  const k = tension / 6;
   let d = `M ${r(pts[0][0])} ${r(pts[0][1])}`;
   for (let i = 0; i < n; i++) {
     const p0 = pts[(i - 1 + n) % n];
     const p1 = pts[i];
     const p2 = pts[(i + 1) % n];
     const p3 = pts[(i + 2) % n];
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    const c1x = p1[0] + (p2[0] - p0[0]) * k;
+    const c1y = p1[1] + (p2[1] - p0[1]) * k;
+    const c2x = p2[0] - (p3[0] - p1[0]) * k;
+    const c2y = p2[1] - (p3[1] - p1[1]) * k;
     d += ` C ${r(c1x)} ${r(c1y)} ${r(c2x)} ${r(c2y)} ${r(p2[0])} ${r(p2[1])}`;
   }
   return d + " Z";
