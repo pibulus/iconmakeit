@@ -44,6 +44,7 @@
   import { iconThemes, paletteFromStops } from "$lib/mascotThemes";
   import { BASE_SHAPES, SHAPE_ORDER, buildShapeContract } from "$lib/shapeEngine.js";
   import { isSupporter } from "$lib/supporterService.js";
+  import { play } from "$lib/soundService.js";
 
   const dispatch = createEventDispatcher();
 
@@ -105,6 +106,7 @@
   }
 
   function pickBase(base) {
+    play("click");
     shapeBase = base;
     const b = BASE_SHAPES_DEF(base);
     params = {
@@ -119,6 +121,13 @@
   function onMorph(id, value) {
     params = { ...params, [id]: parseFloat(value) };
     pushShape();
+  }
+
+  // Accessory toggle → pop on/off depending on whether the set grew or shrank.
+  function onAccessories(next) {
+    const grew = (next?.length ?? 0) > ($iconState.accessories?.length ?? 0);
+    play(grew ? "on" : "off");
+    setAccessories(next);
   }
 
   // --- custom gradient (Contributor perk) ------------------------------------
@@ -259,6 +268,7 @@
                     step={s.step}
                     value={params[s.id]}
                     on:input={(e) => onMorph(s.id, e.currentTarget.value)}
+                    on:change={() => play("tick")}
                   />
                 </label>
               {/each}
@@ -285,7 +295,7 @@
         value={$iconState.accessories}
         multi={true}
         columns={2}
-        on:change={(e) => setAccessories(e.detail)}
+        on:change={(e) => onAccessories(e.detail)}
       />
 
       <!-- Accessory placement — auto-placed, nudge to taste -->
@@ -340,7 +350,7 @@
         options={themes}
         value={usingCustomGradient ? null : $iconState.theme}
         columns={2}
-        on:change={(e) => setTheme(e.detail)}
+        on:change={(e) => { play("click"); setTheme(e.detail); }}
       />
 
       <!-- Custom colours (Contributor perk) -->

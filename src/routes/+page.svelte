@@ -30,6 +30,7 @@
   } from "$lib/components/mascot";
   import { iconState } from "$lib/iconState";
   import { isSupporter } from "$lib/supporterService.js";
+  import { play } from "$lib/soundService.js";
   import {
     copyContractSvg,
     downloadIconSet,
@@ -103,6 +104,7 @@
     const svg = e.detail?.svg;
     if (!svg) return flash("Nothing to copy yet — trace a PNG first.");
     const ok = await copyContractSvg(svg);
+    play(ok ? "success" : "error");
     flash(
       ok
         ? "Copied the SVG to your clipboard! 📋"
@@ -136,8 +138,10 @@
     flash("Baking your icon set… 🍪");
     try {
       await downloadIconSet(renderSvg, name);
+      play("success");
       flash("Icon set downloaded! 🎉");
     } catch (err) {
+      play("error");
       flash(err?.message || "Export fell over — try again?");
     }
   }

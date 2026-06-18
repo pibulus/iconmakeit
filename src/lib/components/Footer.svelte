@@ -3,6 +3,7 @@
   // (talktype/ziplist/drshrink) trimmed to what iconmakeit needs. Dispatches
   // intents; the page opens the modals.
   import { createEventDispatcher, onDestroy } from "svelte";
+  import { soundEnabled, toggleSound } from "$lib/soundService.js";
 
   const dispatch = createEventDispatcher();
   let shareStatus = "";
@@ -50,6 +51,16 @@
   </button>
   <button type="button" class="footer-btn" on:click={shareApp} aria-label="Share iconmakeit">
     Share
+  </button>
+  <button
+    type="button"
+    class="footer-btn"
+    on:click={toggleSound}
+    aria-label={$soundEnabled ? "Mute sounds" : "Unmute sounds"}
+    aria-pressed={$soundEnabled}
+    title={$soundEnabled ? "Sound on" : "Sound off"}
+  >
+    {$soundEnabled ? "🔊" : "🔇"}
   </button>
   <span class="sr-only" role="status" aria-live="polite">{shareStatus}</span>
 </nav>
