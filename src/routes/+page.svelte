@@ -52,43 +52,37 @@
   const CUSTOM_KEY = "__traced__";
 
   let mascot;
-  let customUrl = null; // current blob URL for the traced contract (or null)
-
   // --- stage state pulled from the store -------------------------------------
   $: contractSvg = $iconState.contractSvg;
   $: accessories = $iconState.accessories;
   $: accessoryScale = $iconState.accessoryScale;
   $: engineTheme = $iconState.theme;
 
-  // Which character the stage renders: the synthetic traced slot when we have a
-  // contract, otherwise the roster pick.
+  // Which character the stage renders. For custom art (traced / shape / template)
+  // we inject the contract SVG's defs INLINE in the page and point the Mascot at
+  // the synthetic key, which resolves to an empty URL → the <use href="#mascot-*">
+  // refs resolve same-document. No blob URLs = no revoke race during live morphing.
   $: stageCharacter = contractSvg ? CUSTOM_KEY : $iconState.character;
+  $: if (browser) CHARACTERS[CUSTOM_KEY] = ""; // same-document refs
 
-  // Keep the live mascot engine's theme in sync with the store. The ControlPanel
-  // mutates iconState.theme; the Mascot recolours off the engine's theme store.
+  // The inline defs: extract just the inner nodes of the contract SVG so we can
+  // drop them into a hidden <svg> in the page (the ids the Mascot <use>s).
+  $: contractInner = contractSvg
+    ? contractSvg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "")
+    : "";
+
+  // Stage remount key: the character name, PLUS a signature of the custom contract
+  // so a <use>-referenced shape change actually re-resolves (a same-document <use>
+  // doesn't auto-update when its target node is replaced via {@html}). We remount
+  // only the lightweight inline-defs <svg> (keyed below), NOT the Mascot — so the
+  // Mascot keeps its mount (no leaked listeners / stage flash on every slider tick)
+  // while its same-document <use href="#mascot-*"> re-resolves against fresh defs.
+  $: stageKey = stageCharacter;
+
+  // Keep the live mascot engine's theme in sync with the store.
   $: if (browser && engineTheme) setEngineTheme(engineTheme);
 
-  // Register / refresh the traced contract as a blob URL the Mascot's <use> can
-  // reference, and revoke the previous one. Runs whenever contractSvg changes.
-  $: if (browser) registerCustom(contractSvg);
-
-  function registerCustom(svg) {
-    // Drop the previous blob URL.
-    if (customUrl) {
-      URL.revokeObjectURL(customUrl);
-      customUrl = null;
-      delete CHARACTERS[CUSTOM_KEY];
-    }
-    if (svg) {
-      customUrl = URL.createObjectURL(
-        new Blob([svg], { type: "image/svg+xml" }),
-      );
-      CHARACTERS[CUSTOM_KEY] = customUrl;
-    }
-  }
-
   onDestroy(() => {
-    if (customUrl) URL.revokeObjectURL(customUrl);
     delete CHARACTERS[CUSTOM_KEY];
   });
 
@@ -158,15 +152,31 @@
     applicationCategory: "DesignApplication",
     operatingSystem: "Any (web)",
     image: "https://iconmakeit.app/og-image.png",
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "AUD",
-      description: "Free to play; Contributor unlocks for $9/year.",
-    },
+    offers: [
+      {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "AUD",
+        description: "Free: all shapes, accessories, gradients, copy SVG.",
+      },
+      {
+        "@type": "Offer",
+        price: "9",
+        priceCurrency: "AUD",
+        description: "Contributor: download the full icon set, trace PNGs, custom colours.",
+      },
+    ],
     author: { "@type": "Person", name: "Pablo Alvarado" },
   })}<\/script>`}
 </svelte:head>
+
+<!-- Inline contract defs for custom art (shape/trace/template) — the Mascot's
+     <use href="#mascot-*"> resolves against these same-document, no blob URLs. -->
+{#if contractInner}
+  {#key contractSvg}
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">{@html contractInner}</svg>
+  {/key}
+{/if}
 
 <div class="page">
   <!-- LEFT: the star of the show -->
@@ -177,13 +187,16 @@
 
     <div class="stage">
       <div class="stage-glow" aria-hidden="true"></div>
-      {#key stageCharacter}
+      {#key stageKey}
         <div class="mascot-box">
           <Mascot
             bind:this={mascot}
             character={stageCharacter}
             accessory={accessories}
             {accessoryScale}
+            accessoryX={$iconState.accessoryX}
+            accessoryY={$iconState.accessoryY}
+            accessoryRotate={$iconState.accessoryRotate}
             behavior={$iconState.behavior}
             ariaLabel="Your mascot"
             on:activate={() => mascot?.pulse()}

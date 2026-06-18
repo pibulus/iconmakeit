@@ -1,8 +1,10 @@
 # iconmakeit
 
-The center-of-truth icon machine for the SoftStack mascot family — and a cute,
-shareable webapp face on top. Drop a drawing or pick a shape, dress it up, and
-ship a full PWA icon set in seconds.
+Make a little guy. Dress him up. Ship a full icon set in a minute flat.
+
+Drop your drawing, or build a shape with sliders — then stack hats, pick a
+gradient, and export. The machine eats a PNG or a path and spits out
+favicons, PWA icons, and an SVG contract that any sibling app can wear.
 
 ![iconmakeit](docs/media/screenshot-hero.png)
 
@@ -10,27 +12,38 @@ ship a full PWA icon set in seconds.
 
 > **Copy the parts that don't change. Trace the one part that does.**
 
-Every SoftStack mascot shares the same eyes, the same gradient engine, the same
-blink and eye-tracking machinery. None of that is rewritten per icon — it is
-**copied** verbatim from `tools/eyes.svg` (the gold-class ghost eyes from
-TalkType). The only thing that changes per character is the body silhouette.
-That is the one thing we trace.
+Every SoftStack mascot shares the same eyes, the same gradient engine, the
+same blink and eye-tracking machinery. None of that is rewritten per icon —
+it is **copied** verbatim from `tools/eyes.svg` (the gold-class ghost eyes
+from TalkType). The only thing that changes per character is the body
+silhouette. That is the one thing we trace — or now, generate.
 
-The gravestone went wrong once because someone redrew the eyes as plain ellipses
-instead of copying the ghost's eye paths. `tools/eyes.svg` exists to make that
-mistake impossible. `flatten-v2.mjs` defaults to pasting the canonical eyes;
-you have to opt in deliberately to anything else.
+The gravestone went wrong once because someone redrew the eyes as plain
+ellipses instead of copying the ghost's eye paths. `tools/eyes.svg` exists
+to make that mistake impossible. The shape engine inlines those same paths
+verbatim for every generated silhouette. `flatten-v2.mjs` defaults to
+pasting them too; you have to opt in deliberately to anything else.
 
-## Three on-ramps into the machine
+## The app's face IS the machine
 
-All three resolve to the same thing: a family-contract SVG loaded into `iconState`.
-The stage and export pipeline do not care which on-ramp you used.
+The mascot on the homepage is not a hand-crafted character — it is built
+by the shape engine itself. A wonky round badge generated live from params
+(`roundness: 0.9, squish: 0.5, wonk: 0.4`). The brand face and the user's
+icon come off the same conveyor belt. That is the point.
+
+## Two on-ramps, one destination
+
+Both on-ramps produce a **family-contract SVG** loaded into `iconState`.
+The stage and export pipeline do not care which path you took.
 
 | On-ramp | How | When to use |
 |---|---|---|
 | Drop a PNG | Upload your drawing; `/api/trace` runs `make-icon.sh`, returns contract + render SVG | You drew a unique silhouette |
-| Pick a shape template | Choose from 8 pre-authored shapes (circle, squircle, blob, shield, tag, capsule, heart, rounded-square) | No drawing, just want a styled icon |
-| Pick a signature mascot | Select `ghost` or `gravestone` from the built-in library | Franchise characters / quick test |
+| Make a shape | Pick a base (Round / Squarish / Blob / Heart / Star) then bend it with Roundness / Squish / Wonk sliders — `shapeEngine.js` generates the SVG live in the browser | No drawing, just want a shaped icon |
+
+The old static template files and the "pick a signature mascot" roster
+picker are gone. The shape engine does that job better — every shape is
+tuneable, not fixed.
 
 ## Quickstart — webapp
 
@@ -45,8 +58,8 @@ npm run lint       # prettier + eslint
 ```
 
 The webapp runs on `@sveltejs/adapter-node` (the output in `build/`) so it
-deploys as a plain Node process. On the Pi it runs behind nginx; target domain
-is **iconmakeit.app**.
+deploys as a plain Node process. On the Pi it runs behind nginx; target
+domain is **iconmakeit.app**.
 
 ### Environment variable
 
@@ -56,8 +69,8 @@ is **iconmakeit.app**.
 
 ## Quickstart — CLI (primary internal path)
 
-The CLI is how new characters are actually minted. The webapp does not trace or
-reassemble anything — it dresses up an already-correct mascot.
+The CLI is how new characters are actually minted. The webapp does not trace
+or reassemble anything — it dresses up an already-correct mascot.
 
 Requirements: `magick` (ImageMagick), `potrace`, `rsvg-convert`, `node`.
 
@@ -87,10 +100,38 @@ Outputs into `src/lib/components/mascot/art/`:
 | `--bg` | `252,254,243` | Source background colour as `R,G,B` |
 | `--out` | mascot art dir | Output directory |
 
+## The shape engine
+
+`src/lib/shapeEngine.js` generates silhouettes from three sliders, live in
+the browser. No server round-trip, no static files to manage.
+
+**Base shapes** seed the slider positions:
+
+| Base | Feel |
+|---|---|
+| Round | Superellipse at n=2 — pure circle energy |
+| Squarish | Superellipse at n≈8 — boxy, squircle-ish |
+| Blob | Round + wonk pre-loaded — organic from the jump |
+| Heart | Chubby parametric heart — lobes, soft point |
+| Star | 5-point radius oscillation — notch depth set by Roundness |
+
+**Morph sliders** bend any base in real time:
+
+| Slider | What it does |
+|---|---|
+| Roundness | Square → circle (superellipse exponent) |
+| Squish | Tall → wide (aspect ratio, area roughly preserved) |
+| Wonk | Smooth → wavy/organic (sinusoidal edge wobble, 6–10 lobes) |
+
+`buildShapeContract()` emits a complete family-contract SVG — the four
+required IDs including the canonical eyes — so the output slots straight
+into the Mascot engine exactly like a traced PNG would.
+
 ## The family contract
 
-Every character SVG produced by this machine has the same shape. The Mascot
-engine binds **four required IDs** in a `viewBox="0 0 1024 1024"` canvas:
+Every character SVG produced by this machine (traced or generated) has the
+same shape. The Mascot engine binds **four required IDs** in a
+`viewBox="0 0 1024 1024"` canvas:
 
 | ID | Role |
 |---|---|
@@ -99,12 +140,13 @@ engine binds **four required IDs** in a `viewBox="0 0 1024 1024"` canvas:
 | `mascot-eye-left-path` | Left eye — separate path so blink and eye-tracking work |
 | `mascot-eye-right-path` | Right eye — separate path |
 
-An optional `mascot-detail-path` carries tinted interior detail (cracks, logos)
-above the gradient but below the eyes. The engine ignores it; it is purely visual.
+An optional `mascot-detail-path` carries tinted interior detail above the
+gradient but below the eyes. The engine ignores it; it is purely visual.
 
-**The canonical eyes** (`mascot-eye-left-path` and `mascot-eye-right-path`) are
-the gold-class TalkType ghost teardrop paths, copied verbatim from `tools/eyes.svg`
-with only the id prefix changed. Do not redraw them.
+**The canonical eyes** (`mascot-eye-left-path` and `mascot-eye-right-path`)
+are the gold-class TalkType ghost teardrop paths, copied verbatim from
+`tools/eyes.svg` with only the id prefix changed. Do not redraw them. The
+shape engine inlines them as constants for the same reason.
 
 ## Themes (gradients)
 
@@ -117,45 +159,72 @@ Four named palettes live in `src/lib/mascotThemes.js`:
 | `mint` | Cyan to lime |
 | `bubblegum` | Hot pink to sky blue |
 
-The gradient picker in the webapp selects one of these. Custom gradient strings
-(`#hex,#hex@0.5,#hex`) can also be entered via the state store.
-
-## Behaviors
-
-Behavior profiles are multipliers over shared base timings — they express
-character through **motion**, not geometry. All unlisted characters run the
-`DEFAULT_BEHAVIOR` (all 1.0). Named profiles in `behaviors.js`:
-
-| Character | Mood | Feel |
-|---|---|---|
-| `ghost` | friendly | The franchise baseline |
-| `gravestone` | wary | Slow, heavy blink; reserved eye-follow; calm colour drift |
-| `toiletroll` | cheery | Frequent, snappy blink; eager eye-follow; lively wobble |
-
-The behavior sliders in the webapp expose these as real-time multipliers.
+The gradient picker in the webapp selects one of these. **Custom gradient
+colour swatches** (Contributor-gated) let you pick start and end colours
+directly — the engine builds and registers a full palette from the two stops.
 
 ## Accessories
 
 Modular hats and face adornments authored in the same 1024 viewBox, layered
-above the body but inside the wobble group (they ride the float with the mascot).
-Built-in: `pirate-patch`, `top-hat`, `party-hat`, `cowboy-hat`, `sombrero`,
-`beanie`, `pipe`, `moustache`, `monocle`, `head-mirror`.
+above the body inside the wobble group (they ride the float with the mascot).
 
-They **stack** — `<Mascot>` accepts an array, so you can wear a sombrero *and* a
-moustache at once. The webapp's "Accessories — mix & match" picker is multi-select,
-and an **accessory-size slider** (`accessoryScale`, 0.6–1.6×) scales them in place.
-Each accessory can declare a `personality` tag to nudge the mascot's mood when
-worn. Positions are auto-adjusted per character via `anchors.js`.
+They **stack** — the picker is multi-select, so you can wear a sombrero *and*
+a moustache at the same time. Built-in set: `pirate-patch`, `top-hat`,
+`party-hat`, `cowboy-hat`, `sombrero`, `beanie`, `pipe`, `moustache`,
+`fang-smile`, `monocle`, `head-mirror`.
+
+**Fangs** (`fang-smile`) is a line smile with a sharp fang at each corner —
+new in this redesign.
+
+**Placement sliders** move and size all worn accessories as a group:
+
+| Slider | Range | Effect |
+|---|---|---|
+| Size | 0.6 – 1.6× | Uniform scale |
+| X | ±260 (1024-space) | Horizontal nudge |
+| Y | ±260 (1024-space) | Vertical nudge |
+| Rotate | ±45° | Spin the whole stack |
+
+Each accessory can also declare a `personality` tag to nudge the mascot's
+mood when worn. Positions auto-adjust per character via `anchors.js`.
+
+## Behaviors
+
+The behavior sliders in Step 3 expose motion multipliers in real time.
+1.0 = family default on every key. No presets, no mood field — just the raw
+levers.
+
+| Slider | Controls |
+|---|---|
+| Blink frequency | How often the mascot blinks |
+| Blink snappiness | How fast each blink closes/opens |
+| Double-blinks | Chance of a double-blink on each blink event |
+| Wobble | Float/bob speed |
+| Eye-follow | How closely the eyes track the pointer |
+| Colour shimmer | Gradient animation speed |
+
+## Contributor mode ($9/year)
+
+Two features gate on Contributor status:
+
+| Feature | What it unlocks |
+|---|---|
+| Download icon set | Full PWA icon bundle (favicons 16/32, PWA 72–512, maskable 512, apple-touch 180) as a zip |
+| Trace your PNG | Drop a drawing and run it through the CLI pipeline via `/api/trace` |
+| Custom colours | Two-stop colour picker that builds a live gradient palette |
+
+Copy SVG to clipboard works for everyone.
 
 ## Export
 
-| Action | What you get |
-|---|---|
-| Copy SVG | The family-contract SVG on your clipboard (drop it into any family app) |
-| Download icon set | Full PWA icon bundle (favicons 16/32, PWA 72–512, maskable 512, apple-touch 180) as a zip |
+| Action | What you get | Gate |
+|---|---|---|
+| Copy SVG | The family-contract SVG on your clipboard | Free |
+| Download icon set | Full PWA icon bundle as a zip | Contributor |
 
-The icon set export requires `rsvg-convert`, `magick`, and `zip` on the server
-(all present on the Pi). The contract SVG copy works entirely in the browser.
+The icon set export requires `rsvg-convert`, `magick`, and `zip` on the
+server (all present on the Pi). The contract SVG copy works entirely in
+the browser.
 
 ## Family
 

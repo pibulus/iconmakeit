@@ -40,11 +40,14 @@
 	// "New hat" — accessory name(s) from accessories.js. Accepts a single name
 	// (e.g. 'top-hat') OR an array (['sombrero','moustache']) to stack accessories.
 	export let accessory = 'none';
-	// Per-mascot vertical nudge for the accessory (1024-space units).
+	// Per-mascot vertical nudge for the accessory (1024-space units) — legacy seed.
 	export let accessoryOffsetY = 0;
-	// Uniform scale for accessories (1 = native). Scales about the 1024 center so
-	// hats/moustaches grow/shrink in place. Driven by the UI's accessory-size slider.
+	// Placement controls (drive the X/Y/Rotate sliders). All accessories move as a
+	// group. accessoryX/Y are 1024-space offsets, accessoryRotate is degrees.
 	export let accessoryScale = 1;
+	export let accessoryX = 0;
+	export let accessoryY = 0;
+	export let accessoryRotate = 0;
 	// Which character art to render (art/<name>.svg). Default: first available.
 	export let character = 'ghost';
 
@@ -368,6 +371,7 @@
 	<span class="mascot-float-stage">
 		<svg
 			viewBox="0 0 1024 1024"
+			overflow="visible"
 			xmlns="http://www.w3.org/2000/svg"
 			xmlns:xlink="http://www.w3.org/1999/xlink"
 			class="mascot-svg theme-{currentTheme} {animationClass}"
@@ -434,7 +438,7 @@
 						     them about the 1024 center; accessoryOffsetY nudges vertically. -->
 						<g
 							class="mascot-layer mascot-accessory"
-							transform={`translate(0 ${accessoryOffsetY}) translate(512 512) scale(${accessoryScale}) translate(-512 -512)`}
+							transform={`translate(${accessoryX} ${accessoryOffsetY + accessoryY}) translate(512 512) rotate(${accessoryRotate}) scale(${accessoryScale}) translate(-512 -512)`}
 						>
 							{#each accessoryList as svg}
 								<g>{@html svg}</g>

@@ -65,6 +65,9 @@ function rgba(hex, a) {
 
 /** Build a complete mascot palette from a start + end colour. */
 export function paletteFromStops(start, end) {
+  // Guard: identical stops collapse the gradient → a flat near-black mascot
+  // (the body fill matches the outline ink). Keep a visible range.
+  if (start.toLowerCase() === end.toLowerCase()) end = brighten(start, 0.35);
   const mid1 = mix(start, end, 0.25);
   const mid2 = mix(start, end, 0.5);
   const mid3 = mix(start, end, 0.75);

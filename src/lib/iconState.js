@@ -25,17 +25,25 @@
 //                   Only the keys the user has nudged; {} = pure defaults.
 
 import { writable } from "svelte/store";
+import { buildShapeContract } from "./shapeEngine.js";
+
+// iconmakeit's brand/default face IS a generated shape — the app's mascot is made
+// by its own machine. A friendly round badge with gentle wonk.
+export const BRAND_SHAPE = { base: "round", roundness: 0.9, squish: 0.5, wonk: 0.4 };
 
 /** Factory so tests / multiple editors can each get a fresh slate. */
 export function createInitialState() {
   return {
     source: null, // { name, dataUrl } | null
-    contractSvg: null, // string | null
+    contractSvg: buildShapeContract(BRAND_SHAPE), // open on the engine-made brand face
     renderSvg: null, // string | null
-    character: "ghost",
-    template: null, // shape-template name | null (when started from a template)
+    character: "ghost", // engine fallback only (a contractSvg is active by default)
+    shape: { ...BRAND_SHAPE }, // generative shape params (the default)
     accessories: [], // array of accessory names — STACK them (sombrero + moustache)
     accessoryScale: 1, // uniform size for accessories (slider, 0.6–1.6)
+    accessoryX: 0, // accessory placement nudge — horizontal (1024-space)
+    accessoryY: 0, // accessory placement nudge — vertical (1024-space)
+    accessoryRotate: 0, // accessory rotation in degrees
     theme: "purple",
     customGradient: null, // '#a,#b@0.5,#c' | null
     behavior: {}, // partial overrides on DEFAULT_BEHAVIOR
@@ -78,16 +86,16 @@ export function setCharacter(character) {
 }
 
 /**
- * Start from a shape template: its family-contract SVG becomes the active art
- * (same slot as a traced PNG), tagged so the UI knows which template is selected.
- * No renderSvg yet — the stage recolours live; export builds the render on demand.
+ * Generative shape: store the params + the contract SVG built from them. Same
+ * slot as a traced PNG, but regenerated live as the morph sliders move.
  */
-export function setTemplate({ name, contractSvg }) {
+export function setShape({ shape, contractSvg }) {
   patchState({
-    template: name,
+    shape,
     contractSvg,
     renderSvg: null,
     source: null,
+    template: null,
   });
 }
 
@@ -99,6 +107,11 @@ export function setAccessories(accessories) {
 /** Set the uniform accessory size (slider). */
 export function setAccessoryScale(accessoryScale) {
   patchState({ accessoryScale });
+}
+
+/** Nudge accessory placement (X/Y in 1024-space, rotate in degrees). */
+export function setAccessoryPlacement(patch) {
+  patchState(patch);
 }
 
 /** Pick a named palette; clears any custom gradient override. */

@@ -152,6 +152,22 @@ export const ACCESSORIES = {
     `,
   },
 
+  // Fanged smile — a simple line smile with a tiny sharp fang at each corner.
+  "fang-smile": {
+    label: "Fangs",
+    personality: "spry",
+    svg: `
+      <g fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+        <!-- the smile -->
+        <path d="M 420 632 Q 512 700 604 632" />
+        <!-- left fang (filled triangle hanging from the left corner) -->
+        <path d="M 432 650 L 452 650 L 442 690 Z" fill="${INK}" stroke="none"/>
+        <!-- right fang -->
+        <path d="M 572 650 L 592 650 L 582 690 Z" fill="${INK}" stroke="none"/>
+      </g>
+    `,
+  },
+
   // Monocle — over the right eye, with a dangling chain.
   monocle: {
     label: "Monocle",

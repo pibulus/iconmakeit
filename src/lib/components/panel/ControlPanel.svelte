@@ -24,10 +24,10 @@
     iconState,
     setSource,
     setTraced,
-    setCharacter,
-    setTemplate,
+    setShape,
     setAccessories,
     setAccessoryScale,
+    setAccessoryPlacement,
     setTheme,
     setCustomGradient,
     setBehaviorOverrides,
@@ -35,7 +35,6 @@
   } from "$lib/iconState";
 
   import {
-    getCharacterNames,
     getAccessoryNames,
     getAccessory,
     DEFAULT_BEHAVIOR,
@@ -43,10 +42,58 @@
     setTheme as setEngineTheme,
   } from "$lib/components/mascot";
   import { iconThemes, paletteFromStops } from "$lib/mascotThemes";
-  import { getTemplateList, loadTemplateSvg } from "$lib/shapes";
+  import { BASE_SHAPES, buildShapeContract } from "$lib/shapeEngine.js";
   import { isSupporter } from "$lib/supporterService.js";
 
   const dispatch = createEventDispatcher();
+
+  // --- generative shape (base feel + live morph sliders) ---------------------
+  const SHAPE_BASES = [
+    { value: "round", label: "Round" },
+    { value: "squarish", label: "Squarish" },
+    { value: "blob", label: "Blob" },
+    { value: "heart", label: "Heart" },
+    { value: "star", label: "Star" },
+  ];
+  // Live shape params — seeded from the active shape or the "round" base.
+  let shapeBase = $iconState.shape?.base ?? "round";
+  let shapeKind = BASE_SHAPES[shapeBase]?.kind ?? "super";
+  let roundness = $iconState.shape?.roundness ?? BASE_SHAPES.round.roundness;
+  let squish = $iconState.shape?.squish ?? BASE_SHAPES.round.squish;
+  let wonk = $iconState.shape?.wonk ?? BASE_SHAPES.round.wonk;
+
+  $: usingShape = !!$iconState.shape;
+
+  // Keep the local slider vars in sync if the store's shape changes externally
+  // (e.g. "Clear drawing" resets to BRAND_SHAPE) so the sliders don't show stale
+  // values. Guard so we don't clobber live drags (only sync on a real base swap).
+  $: if ($iconState.shape && $iconState.shape.base !== shapeBase) {
+    shapeBase = $iconState.shape.base ?? "round";
+    shapeKind = $iconState.shape.kind ?? BASE_SHAPES[shapeBase]?.kind ?? "super";
+    roundness = $iconState.shape.roundness;
+    squish = $iconState.shape.squish;
+    wonk = $iconState.shape.wonk;
+  }
+
+  function pushShape() {
+    const shape = { base: shapeBase, kind: shapeKind, roundness, squish, wonk };
+    setShape({ shape, contractSvg: buildShapeContract({ kind: shapeKind, roundness, squish, wonk }) });
+  }
+
+  function pickBase(base) {
+    shapeBase = base;
+    const b = BASE_SHAPES[base] ?? BASE_SHAPES.round;
+    shapeKind = b.kind ?? "super";
+    roundness = b.roundness;
+    squish = b.squish;
+    wonk = b.wonk;
+    pushShape();
+  }
+
+  function onMorph() {
+    // Slider moved — regenerate the silhouette live (keep the current base's kind).
+    pushShape();
+  }
 
   // --- custom gradient (Contributor perk) ------------------------------------
   const CUSTOM_THEME = "__custom__";
@@ -72,15 +119,6 @@
   }
 
   // --- picker options --------------------------------------------------------
-  const characters = getCharacterNames();
-  const templates = getTemplateList(); // [{ value, label, url }]
-
-  // Pick a shape template → load its contract SVG into state (like a traced PNG).
-  async function onTemplate(e) {
-    const name = e.detail;
-    const contractSvg = await loadTemplateSvg(name);
-    if (contractSvg) setTemplate({ name, contractSvg });
-  }
   // Accessories: stackable, so drop the "none" entry (empty selection = bare).
   const accessoryOptions = getAccessoryNames()
     .filter((name) => name !== "none")
@@ -91,7 +129,8 @@
   $: behavior = { ...DEFAULT_BEHAVIOR, ...$iconState.behavior };
 
   // When a custom PNG is traced, the picker shows nothing "on" (it's bespoke).
-  $: usingCustom = !!$iconState.contractSvg;
+  // A traced PNG is loaded (the only thing the "Clear" affordance reverts).
+  $: usingTraced = !!$iconState.source;
 
   // --- DropZone wiring -------------------------------------------------------
   async function onFile(e) {
@@ -146,7 +185,7 @@
       <div class="onramps">
 
         <!-- On-ramp A: upload a drawing -->
-        <div class="onramp-slot" class:onramp-active={usingCustom}>
+        <div class="onramp-slot" class:onramp-active={usingTraced}>
           <p class="onramp-label">Your drawing</p>
           <DropZone
             locked={!$isSupporter}
@@ -154,14 +193,14 @@
             on:traced={onTraced}
             on:locked={() => dispatch("requireContributor", { feature: "trace" })}
           />
-          {#if usingCustom}
+          {#if usingTraced}
             <button
               type="button"
               class="back-btn"
               on:click={() => resetState()}
-              aria-label="Clear custom drawing and go back to built-in characters"
+              aria-label="Clear the uploaded drawing"
             >
-              Clear — go back to characters
+              Clear drawing
             </button>
           {/if}
         </div>
@@ -173,33 +212,31 @@
           <span class="or-line"></span>
         </div>
 
-        <!-- On-ramp B: shape template (richest set — leads so choices read abundant) -->
-        <div class="onramp-slot" class:dimmed={usingCustom}>
+        <!-- On-ramp B: generative shape — base feel + live morph sliders -->
+        <div class="onramp-slot">
           <Picker
-            label="Start from a shape"
-            options={templates}
-            value={$iconState.template}
-            columns={2}
-            on:change={onTemplate}
+            label="Make a shape"
+            options={SHAPE_BASES}
+            value={usingShape ? shapeBase : null}
+            columns={3}
+            on:change={(e) => pickBase(e.detail)}
           />
-        </div>
-
-        <!-- Divider with OR -->
-        <div class="onramp-divider" aria-hidden="true">
-          <span class="or-line"></span>
-          <span class="or-text">or</span>
-          <span class="or-line"></span>
-        </div>
-
-        <!-- On-ramp C: roster character (the signature family mascots) -->
-        <div class="onramp-slot" class:dimmed={usingCustom}>
-          <Picker
-            label="A signature mascot"
-            options={characters}
-            value={usingCustom ? null : $iconState.character}
-            columns={2}
-            on:change={(e) => setCharacter(e.detail)}
-          />
+          {#if usingShape}
+            <div class="morph">
+              <label class="morph-row">
+                <span>Roundness</span>
+                <input type="range" min="0" max="1" step="0.02" bind:value={roundness} on:input={onMorph} />
+              </label>
+              <label class="morph-row">
+                <span>Squish</span>
+                <input type="range" min="0" max="1" step="0.02" bind:value={squish} on:input={onMorph} />
+              </label>
+              <label class="morph-row">
+                <span>Wonk</span>
+                <input type="range" min="0" max="1" step="0.02" bind:value={wonk} on:input={onMorph} />
+              </label>
+            </div>
+          {/if}
         </div>
 
       </div>
@@ -224,19 +261,50 @@
         on:change={(e) => setAccessories(e.detail)}
       />
 
-      <!-- Accessory size -->
+      <!-- Accessory placement — auto-placed, nudge to taste -->
       {#if $iconState.accessories.length}
-        <label class="size-slider">
-          <span class="size-label">Accessory size</span>
-          <input
-            type="range"
-            min="0.6"
-            max="1.6"
-            step="0.02"
-            value={$iconState.accessoryScale}
-            on:input={(e) => setAccessoryScale(parseFloat(e.currentTarget.value))}
-          />
-        </label>
+        <div class="place">
+          <div class="place-head">
+            <span class="size-label">Placement</span>
+            <button
+              type="button"
+              class="place-reset"
+              on:click={() =>
+                setAccessoryPlacement({
+                  accessoryScale: 1,
+                  accessoryX: 0,
+                  accessoryY: 0,
+                  accessoryRotate: 0,
+                })}
+            >
+              reset
+            </button>
+          </div>
+          <label class="morph-row">
+            <span>Size</span>
+            <input type="range" min="0.6" max="1.6" step="0.02"
+              value={$iconState.accessoryScale}
+              on:input={(e) => setAccessoryScale(parseFloat(e.currentTarget.value))} />
+          </label>
+          <label class="morph-row">
+            <span>X</span>
+            <input type="range" min="-260" max="260" step="4"
+              value={$iconState.accessoryX}
+              on:input={(e) => setAccessoryPlacement({ accessoryX: parseFloat(e.currentTarget.value) })} />
+          </label>
+          <label class="morph-row">
+            <span>Y</span>
+            <input type="range" min="-260" max="260" step="4"
+              value={$iconState.accessoryY}
+              on:input={(e) => setAccessoryPlacement({ accessoryY: parseFloat(e.currentTarget.value) })} />
+          </label>
+          <label class="morph-row">
+            <span>Rotate</span>
+            <input type="range" min="-45" max="45" step="1"
+              value={$iconState.accessoryRotate}
+              on:input={(e) => setAccessoryPlacement({ accessoryRotate: parseFloat(e.currentTarget.value) })} />
+          </label>
+        </div>
       {/if}
 
       <!-- Gradient -->
@@ -259,7 +327,7 @@
             <input
               type="color"
               bind:value={customStart}
-              on:input={onCustomColor}
+              on:change={onCustomColor}
               aria-label="Gradient start colour"
             />
             <span>Start</span>
@@ -269,7 +337,7 @@
             <input
               type="color"
               bind:value={customEnd}
-              on:input={onCustomColor}
+              on:change={onCustomColor}
               aria-label="Gradient end colour"
             />
             <span>End</span>
@@ -402,11 +470,6 @@
     gap: var(--sp-3);           /* 12px */
   }
 
-  .size-slider {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-  }
   .size-label {
     font-size: var(--text-label);
     font-weight: var(--fw-label);
@@ -414,7 +477,56 @@
     letter-spacing: 0.09em;
     color: var(--color-ink-faint);
   }
-  .size-slider input[type="range"] {
+
+  .morph,
+  .place {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2, 8px);
+    margin-top: var(--sp-2, 8px);
+  }
+  .place-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .place-reset {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-ink-ghost, #b3aac4);
+    background: none;
+    border: none;
+    cursor: pointer;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: var(--radius-full, 999px);
+    transition:
+      color 140ms ease,
+      background 140ms ease,
+      transform 160ms var(--ease-bounce, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+  .place-reset:hover {
+    color: var(--color-purple, #7c5cdb);
+    background: var(--color-purple-mist, rgba(124, 92, 219, 0.06));
+  }
+  .place-reset:active {
+    transform: scale(0.95);
+    transition: transform 70ms ease;
+  }
+  .morph-row {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    align-items: center;
+    gap: var(--sp-2, 8px);
+  }
+  .morph-row span {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--color-ink-muted, #6a6080);
+  }
+  .morph-row input[type="range"] {
     width: 100%;
     accent-color: var(--color-purple);
     cursor: pointer;
@@ -514,11 +626,6 @@
   .onramp-slot.onramp-active {
     background: var(--color-pink-mist);
   }
-  .onramp-slot.dimmed {
-    opacity: 0.38;
-    pointer-events: none;
-    transition: opacity var(--t-slow);
-  }
   .onramp-label {
     font-size: var(--text-label);
     font-weight: var(--fw-label);
@@ -555,7 +662,7 @@
   /* Back/clear button — simplified, spring tactile */
   .back-btn {
     align-self: flex-start;
-    min-height: 36px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     font-size: 0.78rem;

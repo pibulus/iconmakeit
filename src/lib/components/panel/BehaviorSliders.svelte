@@ -11,10 +11,7 @@
   //
   // Emits on:change with a full behavior object (all multipliers + mood).
   import { createEventDispatcher } from "svelte";
-  import {
-    DEFAULT_BEHAVIOR,
-    BEHAVIOR_PROFILES,
-  } from "$lib/components/mascot";
+  import { DEFAULT_BEHAVIOR } from "$lib/components/mascot";
 
   export let behavior = { ...DEFAULT_BEHAVIOR };
 
@@ -26,49 +23,14 @@
 
   // Slider descriptors. `invert: true` means the displayed slider runs opposite
   // to the stored multiplier (so dragging right always = "more of the fun thing").
+  // No hint subtitles — the labels speak for themselves; right = more.
   const SLIDERS = [
-    {
-      key: "blinkGap",
-      label: "Blink frequency",
-      hint: "right = blinks more often",
-      invert: true,
-    },
-    {
-      key: "blinkSpeed",
-      label: "Blink snappiness",
-      hint: "right = quicker, snappier lids",
-      invert: true,
-    },
-    {
-      key: "doubleBlinkChance",
-      label: "Playful double-blinks",
-      hint: "right = more cheeky double-blinks",
-      invert: false,
-    },
-    {
-      key: "wobbleSpeed",
-      label: "Wobble liveliness",
-      hint: "right = quicker, bouncier wobble",
-      invert: true,
-    },
-    {
-      key: "eyeTracking",
-      label: "Eye-follow intensity",
-      hint: "right = eyes track the cursor more",
-      invert: false,
-    },
-    {
-      key: "gradientMotion",
-      label: "Colour shimmer",
-      hint: "right = livelier colour shift",
-      invert: true,
-    },
-  ];
-
-  const PRESETS = [
-    { key: "ghost", label: "Ghost", emoji: "👻" },
-    { key: "gravestone", label: "Gravestone", emoji: "🪦" },
-    { key: "toiletroll", label: "Toilet roll", emoji: "🧻" },
+    { key: "blinkGap", label: "Blink frequency", invert: true },
+    { key: "blinkSpeed", label: "Blink snappiness", invert: true },
+    { key: "doubleBlinkChance", label: "Double-blinks", invert: false },
+    { key: "wobbleSpeed", label: "Wobble", invert: true },
+    { key: "eyeTracking", label: "Eye-follow", invert: false },
+    { key: "gradientMotion", label: "Colour shimmer", invert: true },
   ];
 
   // Map stored multiplier <-> displayed slider value. When inverted, we reflect
@@ -96,18 +58,6 @@
     dispatch("change", behavior);
   }
 
-  function loadPreset(name) {
-    const profile = BEHAVIOR_PROFILES[name];
-    if (!profile) return;
-    behavior = { ...DEFAULT_BEHAVIOR, ...profile };
-    dispatch("change", behavior);
-  }
-
-  function setMood(value) {
-    behavior = { ...behavior, mood: value };
-    dispatch("change", behavior);
-  }
-
   function resetAll() {
     behavior = { ...DEFAULT_BEHAVIOR };
     dispatch("change", behavior);
@@ -120,29 +70,11 @@
     <button type="button" class="reset" on:click={resetAll}>reset</button>
   </div>
 
-  <!-- Presets -->
-  <div class="presets" role="group" aria-label="Behavior presets">
-    {#each PRESETS as p (p.key)}
-      <button
-        type="button"
-        class="preset"
-        on:click={() => loadPreset(p.key)}
-        title={`Load the ${p.label} feel`}
-      >
-        <span class="preset-emoji" aria-hidden="true">{p.emoji}</span>
-        {p.label}
-      </button>
-    {/each}
-  </div>
-
   <!-- Sliders -->
   <div class="rows">
     {#each SLIDERS as s (s.key)}
       <label class="row">
-        <span class="row-top">
-          <span class="row-label">{s.label}</span>
-          <span class="row-hint">{s.hint}</span>
-        </span>
+        <span class="row-label">{s.label}</span>
         <input
           type="range"
           min={MIN}
@@ -155,19 +87,6 @@
       </label>
     {/each}
   </div>
-
-  <!-- Mood tag -->
-  <label class="mood">
-    <span class="row-label">Mood</span>
-    <input
-      type="text"
-      class="mood-input"
-      placeholder="default"
-      value={behavior.mood ?? "default"}
-      on:input={(e) => setMood(e.currentTarget.value)}
-      aria-label="Mood tag"
-    />
-  </label>
 </div>
 
 <style>
@@ -225,69 +144,6 @@
     box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.32);
   }
 
-  /* Preset cards: mini neo-toybrut tiles — tactile spring magnify */
-  .presets {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--sp-2);           /* 8px */
-  }
-  .preset {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--sp-1);           /* 4px */
-    border-radius: var(--radius-lg);   /* 16px */
-    border: var(--border-chip) solid rgba(147, 51, 234, 0.18);
-    background: rgba(255, 255, 255, 0.68);
-    min-height: 52px;
-    padding: var(--sp-2);
-    font-size: 0.73rem;
-    font-weight: 700;
-    color: var(--color-ink);
-    cursor: pointer;
-    /* Spring tactile: lift + scale on hover */
-    transition:
-      transform 170ms var(--ease-bounce),
-      border-color 140ms ease,
-      background 140ms ease,
-      box-shadow 170ms var(--ease-bounce);
-  }
-  .preset:hover {
-    transform: translateY(-4px) scale(1.06);
-    border-color: rgba(147, 51, 234, 0.5);
-    background: rgba(255, 255, 255, 0.98);
-    box-shadow:
-      var(--shadow-preset-hover),
-      0 8px 20px rgba(147, 51, 234, 0.12);
-  }
-  /* The emoji pops up with the card — whimsy via transform-origin */
-  .preset:hover .preset-emoji {
-    transform: scale(1.2) translateY(-2px);
-  }
-  .preset:active {
-    transform: scale(0.94) translateY(1px);
-    box-shadow: none;
-    transition:
-      transform 70ms var(--ease-spring),
-      box-shadow 70ms ease;
-  }
-  .preset:focus-visible {
-    box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.32);
-  }
-  .preset-emoji {
-    font-size: 1.3rem;
-    line-height: 1;
-    display: inline-block;
-    transition: transform 170ms var(--ease-bounce);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .preset, .preset-emoji { transition: background 140ms ease, border-color 140ms ease; }
-    .preset:hover  { transform: none; }
-    .preset:active { transform: none; }
-    .preset:hover .preset-emoji { transform: none; }
-  }
-
   /* Slider rows */
   .rows {
     display: flex;
@@ -295,24 +151,15 @@
     gap: var(--sp-3);           /* 12px */
   }
   .row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-1);           /* 4px */
-  }
-  .row-top {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: minmax(80px, 96px) 1fr;
+    align-items: center;
+    gap: var(--sp-3);
   }
   .row-label {
     font-size: var(--text-body);
     font-weight: 700;
     color: var(--color-ink);
-    line-height: 1.3;
-  }
-  .row-hint {
-    font-size: var(--text-hint);
-    color: var(--color-ink-ghost);
     line-height: 1.3;
   }
 
@@ -369,34 +216,5 @@
   input[type="range"]:focus-visible {
     border-color: var(--color-purple);
     box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.28);
-  }
-
-  /* Mood text input */
-  .mood {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-1);           /* 4px */
-  }
-  .mood-input {
-    border-radius: var(--radius-lg);   /* 16px — consistent with rest */
-    border: var(--border-chip) solid rgba(147, 51, 234, 0.2);
-    background: rgba(255, 255, 255, 0.75);
-    padding: var(--sp-2) var(--sp-3); /* 8px 12px */
-    font-size: var(--text-body);
-    font-weight: var(--fw-body);
-    color: var(--color-ink);
-    font-family: inherit;
-    transition: border-color var(--t-base), box-shadow var(--t-base);
-  }
-  .mood-input::placeholder {
-    color: var(--color-ink-ghost);
-  }
-  .mood-input:hover {
-    border-color: rgba(147, 51, 234, 0.35);
-  }
-  .mood-input:focus {
-    outline: none;
-    border-color: var(--color-purple);
-    box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.18);
   }
 </style>

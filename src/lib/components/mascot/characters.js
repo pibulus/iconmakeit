@@ -27,7 +27,12 @@ export function getCharacterNames() {
   return Object.keys(CHARACTERS);
 }
 
-/** Resolve a character art URL by name (falls back to the first available). */
+/**
+ * Resolve a character art URL by name. Falls back to the first roster character
+ * only when the name is UNKNOWN — a registered empty string "" is intentional
+ * (custom art uses same-document #id refs, so the <use> base URL must stay empty).
+ */
 export function getCharacterUrl(name) {
-  return CHARACTERS[name] || Object.values(CHARACTERS)[0];
+  if (name in CHARACTERS) return CHARACTERS[name];
+  return Object.values(CHARACTERS)[0];
 }

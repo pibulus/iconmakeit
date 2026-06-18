@@ -6,12 +6,54 @@ iconmakeit is two things at once:
 
 1. **The machine** (`tools/`) — a CLI pipeline that takes a PNG drawing and
    produces a gold-class mascot SVG conforming to the family contract. This is
-   the primary internal path; it runs on the Pi where the native tools live.
+   the primary internal path for minting new characters; it runs on the Pi
+   where the native tools live.
 
 2. **The webapp** (`src/`) — a SvelteKit app that wraps the machine behind an
-   HTTP API and gives users a live dress-up stage: pick a character (or drop a
-   PNG, or choose a shape), add a hat, pick a gradient, tune behavior, export.
-   The webapp is the shareable face; the machine is the engine underneath it.
+   HTTP API and gives users a live dress-up stage: build a shape or drop a PNG,
+   add a hat, pick a gradient, tune behavior, export. The webapp is the
+   shareable face; the machine is the engine underneath it.
+
+---
+
+## Layer 0: The shape engine (`src/lib/shapeEngine.js`)
+
+This is new in v1.0. Instead of static template SVG files fetched from
+`static/templates/`, the body silhouette is **generated in the browser from
+parameters**. No server round-trip. Drag a slider, the mascot redraws.
+
+```
+BASE_SHAPES (Round / Squarish / Blob / Heart / Star)
+  |
+  v
+generateShapePath({ kind, roundness, squish, wonk })
+  |
+  +-- superellipse family (round/squarish/blob)
+  |     roundness 0..1 → exponent n (2=circle, 8=boxy)
+  |     squish 0..1    → aspect ratio stretch (0.5 = neutral square)
+  |     wonk 0..1      → sinusoidal edge wobble (6–10 lobes, up to 11% radius)
+  |
+  +-- heart  (parametric heart formula, widened + vertically compressed)
+  +-- star   (5-point radius oscillation, notch depth from roundness)
+  |
+  v
+smoothClosedPath(pts)   ← Catmull-Rom → cubic bézier, 96–120 sample points
+  |
+  v
+buildShapeContract({ kind, roundness, squish, wonk })
+  |
+  embeds canonical eye paths verbatim (franchise constant — same paths
+  as tools/eyes.svg, inlined as constants so no fetch is needed)
+  |
+  v
+complete family-contract SVG string (width=0 height=0 display:none,
+four bound IDs) — slots straight into iconState.contractSvg
+```
+
+The shape engine is the engine-as-brand-face principle in code: the app's
+own mascot is produced by `buildShapeContract(BRAND_SHAPE)` in
+`iconState.js`. The same function that makes the user's icon makes the
+app's face.
 
 ---
 
@@ -59,15 +101,19 @@ crop to subject, center in 1024x1024 canvas, threshold
 [rsvg-convert] render.svg -> <name>.png  (1024px preview, eyeball check)
 ```
 
-The even-odd body ring trick: `outer - inner = ring`. Fill-rule `evenodd` on a
-single path with both contours draws only the donut between them — the chunky
-navy outline. The gradient-filled background uses only the outer silhouette.
+The even-odd body ring trick: `outer - inner = ring`. Fill-rule `evenodd` on
+a single path with both contours draws only the donut between them — the
+chunky navy outline. The gradient-filled background uses only the outer
+silhouette.
 
 ### The eyes — franchise constant
 
 `tools/eyes.svg` contains the two canonical teardrop eye paths (copied from
-TalkType's `ghost-paths.svg`, only the id prefix changed: `ghost-` to `mascot-`).
-`flatten-v2.mjs` pastes them verbatim by default. The resolution order:
+TalkType's `ghost-paths.svg`, only the id prefix changed: `ghost-` to
+`mascot-`). `flatten-v2.mjs` pastes them verbatim by default.
+
+The shape engine uses the same paths, inlined as string constants in
+`shapeEngine.js`. The resolution order for traced characters:
 
 ```
 1. --eye-left-svg + --eye-right-svg  -> traced from per-icon masks (explicit opt-in)
@@ -75,8 +121,8 @@ TalkType's `ghost-paths.svg`, only the id prefix changed: `ghost-` to `mascot-`)
 3. DEFAULT: paste from eyes.svg      <- always use this
 ```
 
-Do not use options 1 or 2 unless there is a specific documented reason. The
-canonical eyes are already gold-class; redrawing them produces worse code.
+Do not use options 1 or 2 unless there is a specific documented reason.
+The canonical eyes are already gold-class; redrawing them produces worse code.
 
 ---
 
@@ -96,29 +142,32 @@ src/
       export/+server.js — POST: renderSvg -> rasterize -> zip download
   lib/
     iconState.js        — Svelte writable store: single source of truth for editor
+    shapeEngine.js      — Generates silhouette SVG from params (roundness/squish/wonk)
     mascotThemes.js     — The four named gradient palettes (purple/sunset/mint/bubblegum)
     export.js           — Browser-safe export helpers (copy, download, contractToRender)
-    shapes.js           — Shape template registry (loads from static/templates/)
+    supporterService.js — Contributor gate (isSupporter store)
     components/
       DropZone.svelte   — Drag-and-drop PNG upload, calls /api/trace
       mascot/           — The portable mascot engine (copy-portable folder)
       panel/
-        ControlPanel.svelte   — Four-step editor panel (owns all state mutations)
-        Picker.svelte         — Generic grid picker (characters / hats / themes)
-        BehaviorSliders.svelte — Motion multiplier sliders + preset buttons
+        ControlPanel.svelte    — Four-step editor panel (owns all state mutations)
+        Picker.svelte          — Generic grid picker (shapes / accessories / themes)
+        BehaviorSliders.svelte — Motion multiplier sliders (no presets)
 static/
-  templates/            — Eight pre-authored shape template SVGs
   favicon.svg
   manifest.webmanifest
 tools/                  — The CLI machine (separate from the webapp)
 ```
 
+Note: `static/templates/` and `src/lib/shapes.js` are **gone**. The shape
+engine replaced them entirely. There is no static template registry.
+
 ### Data flow
 
 ```
-THREE ON-RAMPS:
+TWO ON-RAMPS:
 
-(A) Drop PNG
+(A) Drop PNG  [Contributor-gated]
     User drops PNG onto DropZone
       -> DropZone POSTs multipart to /api/trace
            -> server writes PNG to tmpdir, runs bash make-icon.sh
@@ -127,24 +176,26 @@ THREE ON-RAMPS:
       -> DropZone emits on:traced
       -> ControlPanel calls setTraced({ contractSvg, renderSvg })
 
-(B) Pick roster character
-    User selects a name from the character grid
-      -> ControlPanel calls setCharacter('ghost')
-      -> iconState.character = 'ghost', contractSvg = null
+(B) Make a shape  [free, live in browser]
+    User picks a base (Round/Squarish/Blob/Heart/Star)
+      -> ControlPanel calls pickBase(base)  [seeds slider values]
+    User drags Roundness / Squish / Wonk sliders
+      -> ControlPanel calls onMorph()
+           -> buildShapeContract({ kind, roundness, squish, wonk })  [no server]
+           -> setShape({ shape, contractSvg })
 
-(C) Pick shape template
-    User selects a shape from the template grid
-      -> ControlPanel calls loadTemplateSvg(name)  [fetch from static/templates/]
-      -> ControlPanel calls setTemplate({ name, contractSvg })
-      -> iconState.template = name, iconState.contractSvg = <svg string>
+On first load, the brand shape (BRAND_SHAPE = wonky round) is pre-loaded —
+the user already has a mascot before they touch anything.
 
                     |
                     v
               iconState (writable store)
               {
                 source, contractSvg, renderSvg,
-                character, template,
-                accessory, theme, customGradient,
+                character, shape,
+                accessories[], accessoryScale,
+                accessoryX, accessoryY, accessoryRotate,
+                theme, customGradient,
                 behavior: { partial overrides }
               }
                     |
@@ -162,14 +213,18 @@ THREE ON-RAMPS:
               |
               v
         <Mascot character={stageCharacter}
-                accessory={accessory}
+                accessories={accessories}
+                accessoryScale={accessoryScale}
+                accessoryX={accessoryX}
+                accessoryY={accessoryY}
+                accessoryRotate={accessoryRotate}
                 behavior={behavior} />
 ```
 
 ### Export flow
 
 ```
-User clicks "Download icon set"
+User clicks "Download icon set"  [Contributor-gated]
   -> ControlPanel dispatches on:download
   -> +page.svelte handles:
        if no renderSvg: contractToRender(contractSvg, gradientStops)  <- client bake
@@ -180,7 +235,7 @@ User clicks "Download icon set"
            -> returns application/zip
        -> browser downloads <name>-iconset.zip
 
-User clicks "Copy SVG"
+User clicks "Copy SVG"  [free]
   -> ControlPanel dispatches on:copy with { svg: exportSvg }
   -> +page.svelte calls copyContractSvg(svg)
        -> Clipboard API (or legacy execCommand fallback)
@@ -194,30 +249,35 @@ panel reads and writes this store; the page reacts to it.
 | Field | Type | Meaning |
 |---|---|---|
 | `source` | `{name, dataUrl}` or null | Uploaded PNG (for thumbnail display) |
-| `contractSvg` | string or null | Family-contract SVG (set by trace OR template) |
+| `contractSvg` | string | Family-contract SVG — set by shape engine (default), trace, or null for roster fallback |
 | `renderSvg` | string or null | Standalone gradient-baked SVG from /api/trace |
-| `character` | string | Active roster character name (when contractSvg is null) |
-| `template` | string or null | Active shape template name (when started from a template) |
-| `accessory` | string | Accessory name (`'none'` = bare) |
+| `character` | string | Engine fallback character name (used only when contractSvg is null) |
+| `shape` | object | Current generative shape params `{base, kind, roundness, squish, wonk}` |
+| `accessories` | string[] | Array of worn accessory names (stackable) |
+| `accessoryScale` | number | Uniform accessory size multiplier (0.6–1.6) |
+| `accessoryX` | number | Accessory group horizontal nudge (1024-space) |
+| `accessoryY` | number | Accessory group vertical nudge (1024-space) |
+| `accessoryRotate` | number | Accessory group rotation in degrees |
 | `theme` | string | Named palette from mascotThemes.js |
-| `customGradient` | string or null | Override gradient string `'#a,#b@0.5,#c'` |
+| `customGradient` | string or null | Override gradient string `'#a,#b'`, Contributor perk |
 | `behavior` | object | Partial overrides on DEFAULT_BEHAVIOR (only nudged keys) |
 
 The `stageCharacter` logic in `+page.svelte`:
-- If `contractSvg` is set (traced PNG or template): register it as a blob URL
-  under the synthetic key `__traced__` in the `CHARACTERS` map, then render that.
+- If `contractSvg` is set (shape engine or traced PNG): register it as a blob
+  URL under the synthetic key `__traced__` in the `CHARACTERS` map, then
+  render that.
 - Otherwise: render `iconState.character` (the roster name directly).
 
-This means the Mascot engine always uses a character name + URL — the difference
-between a traced custom icon and a built-in is invisible to the engine.
+The default state has `contractSvg` populated (the brand shape), so the
+mascot is always visible on load.
 
 ---
 
 ## Layer 3: The mascot engine (`src/lib/components/mascot/`)
 
 The engine is a **copy-portable folder**: it imports nothing outside itself
-except `svelte`, `svelte/store`, and `$app/environment`. To use it in a sibling
-app: `cp -r src/lib/components/mascot /other-app/src/lib/components/`.
+except `svelte`, `svelte/store`, and `$app/environment`. To use it in a
+sibling app: `cp -r src/lib/components/mascot /other-app/src/lib/components/`.
 
 ```
 mascot/
@@ -228,7 +288,7 @@ mascot/
   mascotTheme.js        — Theme store: defineMascotThemes, setTheme, getThemeColor
   characters.js         — CHARACTERS map: name -> Vite-resolved art URL
   accessories.js        — ACCESSORIES map: name -> { label, svg, personality }
-  anchors.js            — Accessory anchor system (auto-fit hats to any silhouette)
+  anchors.js            — Accessory anchor system (auto-fit accessories to any silhouette)
   behaviors.js          — DEFAULT_BEHAVIOR, BEHAVIOR_PROFILES, resolveBehavior
   gradients.js          — Gradient stop computation
   gradientConfig.js     — Gradient configuration
@@ -237,7 +297,6 @@ mascot/
   animationConfig.js    — All timing constants, state machine definitions
   personality.js        — Mood/personality layer
   mascot-animations.css — CSS keyframes for wobble, float, pulse, blink
-  mascotTheme.css        — (generated) CSS vars per named theme
   mascot-paths.svg      — Hidden path library for built-in characters
   art/
     ghost.svg           — The franchise character
@@ -255,6 +314,31 @@ mascot/
     animationUtils.js   — Shared timing helpers
 ```
 
+### Accessories — placement model
+
+Accessories are authored in absolute 1024 coordinates against the ghost
+(the reference character). They render in a `<g>` that receives the
+accessory placement transform from `iconState`:
+
+```
+accessoryTransform(character, anchorKind)  [anchors.js]
+  + translate(accessoryX, accessoryY)       [iconState nudge]
+  + scale(accessoryScale)                   [iconState size]
+  + rotate(accessoryRotate)                 [iconState rotation]
+```
+
+This means all accessories move as a group when the placement sliders move.
+Per-character `CHARACTER_ANCHORS` in `anchors.js` handle the base position
+shift; the sliders let the user fine-tune from there.
+
+### Behaviors — no presets in the UI
+
+`behaviors.js` still defines `BEHAVIOR_PROFILES` (ghost, gravestone,
+toiletroll) as reference multiplier sets, but the webapp no longer exposes
+them as preset buttons. `BehaviorSliders.svelte` only shows the six raw
+sliders plus a reset. The profiles remain useful for minting new characters
+with a documented personality baseline.
+
 ### Single-instance constraint
 
 `stores/mascotState.js` and the blink/animation/gradient services hold
@@ -265,41 +349,50 @@ refactored to accept an instance key.
 ### Theme injection
 
 The layout (`+layout.svelte`) calls `defineMascotThemes(iconThemes)` once at
-module evaluation time, then `ensureMascotThemeStyles()` in `onMount` to inject
-CSS variables into the document. The hidden gradient `<svg>` in the layout makes
-`<GradientDefs />` available to any `<use>` inside `<Mascot>`.
+module evaluation time, then `ensureMascotThemeStyles()` in `onMount` to
+inject CSS variables into the document. The hidden gradient `<svg>` in the
+layout makes `<GradientDefs />` available to any `<use>` inside `<Mascot>`.
+
+Custom gradients (Contributor perk) go through `registerMascotTheme()` at
+interaction time, registering the `__custom__` key dynamically.
 
 ### Eyes as franchise constant — why this matters
 
 The canonical eye paths are organic teardrops with specific proportions and
-placement tuned to read correctly at all sizes. They are not ellipses. Replacing
-them with `<ellipse>` elements (or redrawn paths) breaks blink (the scaleY
-transform on blink needs a path, not an SVG primitive) and loses the visual
-character.
+placement tuned to read correctly at all sizes. They are not ellipses.
+Replacing them with `<ellipse>` elements (or redrawn paths) breaks blink
+(the scaleY transform on blink needs a path, not an SVG primitive) and
+loses the visual character.
 
 The separation of `mascot-eye-left-path` and `mascot-eye-right-path` as
-**distinct top-level paths** (not children of the body group) is what lets the
-engine translate and scale each eye independently for tracking and blinking.
+**distinct top-level paths** (not children of the body group) is what lets
+the engine translate and scale each eye independently for tracking and
+blinking.
+
+The shape engine carries these paths as string constants (`EYE_LEFT`,
+`EYE_RIGHT` in `shapeEngine.js`) — same data, inlined so the browser can
+build a complete contract SVG without a fetch.
 
 ---
 
 ## The two SVG flavours
 
-The machine produces two SVG files per character and the webapp uses both:
+The machine produces two SVG files per traced character; the shape engine
+produces only the contract (baked via `contractToRender()` for export).
 
 | Flavour | Where | What it contains | Use |
 |---|---|---|---|
 | **Contract SVG** | `<name>.svg` | Hidden library (`width=0 height=0 display:none`), four bound IDs, no inline gradient | Drop into mascot engine, copy to clipboard, sibling apps |
 | **Render SVG** | `<name>.render.svg` | Standalone 1024x1024, gradient baked as `<defs>`, cream bg rect, all layers visible | Rasterization with rsvg-convert, icon set export, preview PNG |
 
-`contractToRender()` in `export.js` can bake a contract SVG into a render SVG
-client-side (for shape templates that never go through `/api/trace`).
+`contractToRender()` in `export.js` can bake a contract SVG into a render
+SVG client-side (for shape-generated icons that never go through `/api/trace`).
 
 ---
 
 ## API endpoints
 
-### POST /api/trace
+### POST /api/trace  [Contributor-gated in the UI]
 
 ```
 multipart/form-data
@@ -317,7 +410,7 @@ Inputs are sanitized (name: slug 48 chars, grad: validated stop regex,
 ink: hex regex). Temp dir cleaned up in finally block.
 ```
 
-### POST /api/export
+### POST /api/export  [Contributor-gated in the UI]
 
 ```
 application/json  (or multipart/form-data)
@@ -341,8 +434,8 @@ Rasterization runs in parallel (Promise.all). Temp dirs cleaned in finally.
 ## Accessory anchor system
 
 Accessories are authored in absolute 1024 coordinates against the ghost (the
-reference character). The anchor system in `anchors.js` lets them auto-fit any
-other silhouette without per-combo tuning.
+reference character). The anchor system in `anchors.js` lets them auto-fit
+any other silhouette without per-combo tuning.
 
 ```
 REFERENCE_ANCHORS (ghost geometry)        CHARACTER_ANCHORS (per-character overrides)
@@ -355,6 +448,9 @@ accessoryTransform(character, anchorKind)
   -> characters with no explicit entry fall back to autoAnchors(bbox)
      which derives sane positions from the silhouette bounding box
 ```
+
+For generative shapes (no named character), `autoAnchors(bbox)` derives
+positions from the bounding box of the generated silhouette path.
 
 ---
 
@@ -376,11 +472,29 @@ User drags a slider
 
 ---
 
+## Contributor gate
+
+`src/lib/supporterService.js` exports `isSupporter` (a Svelte readable
+store). Three features check this store before acting:
+
+- **Trace PNG** — DropZone emits `on:locked` if not a supporter; ControlPanel
+  dispatches `requireContributor` up to the page.
+- **Download icon set** — same pattern via ControlPanel's `onDownload`.
+- **Custom colours** — `onCustomColor()` in ControlPanel checks `$isSupporter`
+  before calling `applyCustomGradient()`.
+
+The ContributorModal handles the gate UI; the page wires it to the
+`requireContributor` event.
+
+---
+
 ## What is intentionally outside this document
 
 - The internals of the Mascot animation state machine (`animationService.js`,
   `blinkService.js`) — documented in `src/lib/components/mascot/README.md`.
-- The mascot theme CSS variable injection (`mascotTheme.js`,
-  `mascotThemes.css`) — follow the pattern in `+layout.svelte`.
+- The mascot theme CSS variable injection (`mascotTheme.js`) — follow the
+  pattern in `+layout.svelte`.
 - The TalkType golden source — this codebase diffs against that to pick up
   upstream improvements to the engine.
+- The shape engine math internals — the comments in `shapeEngine.js` are the
+  reference; the formulas are straightforward and self-contained.

@@ -1,13 +1,36 @@
 <script>
   // iconmakeit About modal — what it is, who made it. Same dialog style as the
   // Contributor modal.
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, tick } from "svelte";
   export let open = false;
   const dispatch = createEventDispatcher();
   function close() {
     dispatch("close");
   }
+
+  // Focus management: move focus into the dialog on open, restore it on close,
+  // and close on Escape from anywhere (the backdrop alone never holds focus).
+  let dialogEl;
+  let lastFocused = null;
+  $: if (open) onOpen();
+  async function onOpen() {
+    lastFocused = typeof document !== "undefined" ? document.activeElement : null;
+    await tick();
+    dialogEl?.focus();
+  }
+  function requestClose() {
+    if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+    close();
+  }
+  function onKeydown(e) {
+    if (open && e.key === "Escape") {
+      e.preventDefault();
+      requestClose();
+    }
+  }
 </script>
+
+<svelte:window on:keydown={onKeydown} />
 
 {#if open}
   <div
@@ -15,12 +38,19 @@
     role="button"
     tabindex="-1"
     aria-label="Close"
-    on:click={close}
-    on:keydown={(e) => e.key === "Escape" && close()}
+    on:click={requestClose}
+    on:keydown={onKeydown}
   ></div>
 
-  <div class="im-modal" role="dialog" aria-modal="true" aria-labelledby="about-title">
-    <button type="button" class="close" on:click={close} aria-label="Close">×</button>
+  <div
+    class="im-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="about-title"
+    tabindex="-1"
+    bind:this={dialogEl}
+  >
+    <button type="button" class="close" on:click={requestClose} aria-label="Close">×</button>
 
     <div class="mark" aria-hidden="true">🎨</div>
     <h2 id="about-title" class="title">iconmakeit</h2>
@@ -60,6 +90,12 @@
     text-align: center;
     opacity: 1;
     animation: pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  /* Dialog is focused programmatically for SR/keyboard users — no visible ring
+     on the container itself (its children draw their own focus states). */
+  .im-modal:focus,
+  .im-modal:focus-visible {
+    outline: none;
   }
   .close {
     position: absolute;

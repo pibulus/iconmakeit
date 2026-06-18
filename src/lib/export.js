@@ -49,7 +49,12 @@ export function contractToRender(contractSvg, stops, opts = {}) {
     })
     .join("");
   // body + eyes: reuse the contract's own nodes so detail/bevel ride along.
-  const body = grab("mascot-body-path").replace(/fill="[^"]*"/, "") ;
+  // Force fill="none" on the body so its STROKE shows over the gradient bg —
+  // a missing/black fill would cover the gradient (invisible-icon bug).
+  let body = grab("mascot-body-path");
+  body = /\bfill="[^"]*"/.test(body)
+    ? body.replace(/\bfill="[^"]*"/, 'fill="none"')
+    : body.replace(/<path/, '<path fill="none"');
   const eyeL = `<path d="${dOf("mascot-eye-left-path")}" fill="${ink}"/>`;
   const eyeR = `<path d="${dOf("mascot-eye-right-path")}" fill="${ink}"/>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
