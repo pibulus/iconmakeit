@@ -28,9 +28,16 @@
     setTheme as setEngineTheme,
     CHARACTERS,
   } from "$lib/components/mascot";
-  import { iconState } from "$lib/iconState";
+  import { iconState, shuffleState } from "$lib/iconState";
   import { isSupporter } from "$lib/supporterService.js";
   import { play } from "$lib/soundService.js";
+
+  function handleShuffle() {
+    shuffleState();
+    setEngineTheme($iconState.theme); // keep the live mascot recolour in sync
+    play("select");
+    mascot?.pulse();
+  }
   import {
     copyContractSvg,
     downloadIconSet,
@@ -213,6 +220,10 @@
       {/key}
     </div>
 
+    <button type="button" class="shuffle-btn" on:click={handleShuffle}>
+      🎲 Surprise me
+    </button>
+
     <p class="hint">Tap the mascot to make him wiggle</p>
 
     <footer class="page-footer">
@@ -358,6 +369,42 @@
   }
   .page-footer {
     margin-top: var(--sp-3, 12px);
+  }
+
+  .shuffle-btn {
+    margin-top: var(--sp-3, 12px);
+    min-height: 44px;
+    padding: 0 var(--sp-5, 24px);
+    border-radius: var(--radius-full, 999px);
+    border: var(--border-chip, 2px) solid var(--color-purple, #7c5cdb);
+    background: var(--color-white-glass, rgba(255, 255, 255, 0.62));
+    color: var(--color-purple-deep, #5b3fb0);
+    font-size: 0.92rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition:
+      transform 160ms var(--ease-bounce, cubic-bezier(0.34, 1.56, 0.64, 1)),
+      background 140ms ease,
+      box-shadow 160ms ease;
+  }
+  .shuffle-btn:hover {
+    transform: translateY(-2px) scale(1.04);
+    background: #fff;
+    box-shadow: 0 6px 16px rgba(124, 92, 219, 0.18);
+  }
+  .shuffle-btn:active {
+    transform: scale(0.96);
+    transition: transform 70ms ease;
+  }
+  .shuffle-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-purple-soft, rgba(124, 92, 219, 0.35));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shuffle-btn:hover,
+    .shuffle-btn:active {
+      transform: none;
+    }
   }
   @keyframes fadein-up {
     from { opacity: 0; transform: translateY(4px); }

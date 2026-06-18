@@ -1,62 +1,76 @@
 // ===================================================================
-// SOUND — tiny tactile UI audio (ported/trimmed from button_studio).
+// SOUND — procedural UI audio via Weightless (0kb, synth, organic).
 // ===================================================================
 //
-// A handful of curated SFX on the high-value interactions: pick a shape, toggle
-// an accessory, release a slider, export, error. Quiet by default, throttled so
-// scrubbing a slider doesn't machine-gun, SSR-safe, and user-toggleable
-// (persisted). The 80/20 of button_studio's bigger system — no synth engine,
-// no haptics, just the satisfying clicks.
+// Swapped from mp3 files to @softstack/weightless: pure Web Audio synthesis, no
+// assets, organic jitter so it never fatigues, musical (harmonic scale). We keep
+// the same play(name) call sites as before; names map to weightless cues, with a
+// few iconmakeit-specific cues for the distinct interactions (chip click, accessory
+// pop on/off, slider tick). SSR-safe + user-toggleable (persisted).
 
 import { writable } from "svelte/store";
 import { browser } from "$app/environment";
+import { Weightless } from "./Weightless.js";
 
 const STORAGE_KEY = "iconmakeit-sound-enabled";
-const BASE = "/sounds/";
-const VOLUME = 0.18;
-const THROTTLE_MS = 60; // min gap between any two plays (slider scrub guard)
-
-// name → file. Reused names keep call sites readable.
-const FILES = {
-  click: "click.mp3", // base-shape chip, gradient preset
-  select: "select.mp3", // shape select / general select
-  on: "pop-on.mp3", // accessory added
-  off: "pop-off.mp3", // accessory removed
-  tick: "tick.mp3", // slider release / nudge
-  success: "success.mp3", // export / copy done
-  error: "error.mp3", // something failed
-};
 
 let enabled = browser ? localStorage.getItem(STORAGE_KEY) !== "false" : true;
 export const soundEnabled = writable(enabled);
 
-const buffers = {}; // name → HTMLAudioElement (lazy)
-let lastPlay = 0;
+// iconmakeit cues — small, bright, distinct gestures. (frequency Hz, short
+// durations, low gain; the "tap" voice is weightless's clicky default.)
+const CUES = {
+  // crisp chip / preset click
+  click: {
+    cooldownMs: 30,
+    variants: [[{ frequency: 660, duration: 0.04, gain: 0.025, voice: "tap" }]],
+  },
+  // shape select — a touch warmer/higher than click
+  select: {
+    cooldownMs: 30,
+    variants: [[{ frequency: 740, duration: 0.05, gain: 0.026, voice: "tap" }]],
+  },
+  // accessory ON — rising two-note pop
+  on: {
+    cooldownMs: 30,
+    variants: [[
+      { frequency: 587.33, duration: 0.05, gain: 0.024, voice: "tap" },
+      { frequency: 880, duration: 0.06, gain: 0.026, voice: "tap", offset: 0.03 },
+    ]],
+  },
+  // accessory OFF — falling two-note pop
+  off: {
+    cooldownMs: 30,
+    variants: [[
+      { frequency: 660, duration: 0.05, gain: 0.022, voice: "tap" },
+      { frequency: 440, duration: 0.06, gain: 0.022, voice: "tap", offset: 0.03 },
+    ]],
+  },
+  // slider release — soft low tick
+  tick: {
+    cooldownMs: 40,
+    variants: [[{ frequency: 392, duration: 0.035, gain: 0.018, voice: "tap" }]],
+  },
+};
 
-function el(name) {
-  if (!browser || !FILES[name]) return null;
-  if (!buffers[name]) {
-    const a = new Audio(BASE + FILES[name]);
-    a.volume = VOLUME;
-    a.preload = "auto";
-    buffers[name] = a;
+let engine = null;
+function get() {
+  if (!browser) return null;
+  if (!engine) {
+    engine = new Weightless({ enabled, volume: 0.7, cues: CUES });
   }
-  return buffers[name];
+  return engine;
 }
 
-/** Play a UI sound by name. No-op when disabled / SSR / throttled. */
+/** Play a UI sound by name. No-op when disabled / SSR. (cooldown is per-cue.) */
 export function play(name) {
   if (!browser || !enabled) return;
-  const now = Date.now();
-  if (now - lastPlay < THROTTLE_MS) return;
-  lastPlay = now;
-  const a = el(name);
-  if (!a) return;
+  const e = get();
+  if (!e) return;
   try {
-    a.currentTime = 0;
-    a.play().catch(() => {}); // autoplay/gesture rejections are fine to swallow
+    e.play(name); // weightless falls back to 'select' for any unknown name
   } catch {
-    /* ignore */
+    /* audio not ready / gesture-gated — fine to swallow */
   }
 }
 
@@ -64,6 +78,7 @@ export function play(name) {
 export function setSoundEnabled(on) {
   enabled = !!on;
   soundEnabled.set(enabled);
+  if (engine) engine.enabled = enabled;
   if (browser) localStorage.setItem(STORAGE_KEY, enabled ? "true" : "false");
 }
 

@@ -25,11 +25,19 @@
 //                   Only the keys the user has nudged; {} = pure defaults.
 
 import { writable } from "svelte/store";
-import { buildShapeContract } from "./shapeEngine.js";
+import { buildShapeContract, BASE_SHAPES, SHAPE_ORDER } from "./shapeEngine.js";
+import { getAccessoryNames } from "./components/mascot/index.js";
+import { iconThemes } from "./mascotThemes.js";
 
 // iconmakeit's brand/default face IS a generated shape — the app's mascot is made
 // by its own machine. A friendly round badge with gentle wonk.
-export const BRAND_SHAPE = { base: "round", roundness: 0.9, squish: 0.5, wonk: 0.4 };
+export const BRAND_SHAPE = {
+  base: "round",
+  roundness: 0.9,
+  squish: 0.5,
+  wonk: 0.4,
+  eyes: { size: 0.5, width: 0.5, slant: 0.5, spacing: 0.5 },
+};
 
 /** Factory so tests / multiple editors can each get a fresh slate. */
 export function createInitialState() {
@@ -140,4 +148,59 @@ export function setBehaviorOverrides(behavior) {
 /** Wipe everything back to a clean slate. */
 export function resetState() {
   iconState.set(createInitialState());
+}
+
+// --- shuffle ---------------------------------------------------------------
+const rand = (n) => Math.floor(Math.random() * n);
+const pick = (arr) => arr[rand(arr.length)];
+const rng = (lo, hi) => lo + Math.random() * (hi - lo);
+
+/**
+ * Surprise me — randomize a fresh little guy: a random shape base + morph params,
+ * a random gradient, and 0–2 random accessories with a slight placement jiggle.
+ * Stays inside sane ranges so the result is always cute, never broken.
+ */
+export function shuffleState() {
+  const base = pick(SHAPE_ORDER);
+  const def = BASE_SHAPES[base] ?? BASE_SHAPES.round;
+  const shape = {
+    base,
+    kind: def.kind ?? "super",
+    roundness: +rng(0, 1).toFixed(2),
+    squish: +rng(0.32, 0.68).toFixed(2), // avoid extreme stretch
+    wonk: +rng(0, 0.7).toFixed(2),
+    points: 4 + rand(4), // 4–7 for stars (ignored by other kinds)
+    // expressive but not silly: keep eyes near-default with a little character
+    eyes: {
+      size: +rng(0.4, 0.7).toFixed(2),
+      width: +rng(0.35, 0.7).toFixed(2),
+      slant: +rng(0.3, 0.7).toFixed(2),
+      spacing: +rng(0.35, 0.65).toFixed(2),
+    },
+  };
+
+  const themeNames = Object.keys(iconThemes);
+  const accNames = getAccessoryNames().filter((n) => n !== "none");
+  // 0–2 distinct accessories
+  const count = rand(3);
+  const accessories = [];
+  const pool = [...accNames];
+  for (let i = 0; i < count && pool.length; i++) {
+    accessories.push(pool.splice(rand(pool.length), 1)[0]);
+  }
+
+  patchState({
+    shape,
+    contractSvg: buildShapeContract(shape),
+    renderSvg: null,
+    source: null,
+    template: null,
+    theme: pick(themeNames),
+    customGradient: null,
+    accessories,
+    accessoryScale: +rng(0.85, 1.2).toFixed(2),
+    accessoryX: Math.round(rng(-40, 40)),
+    accessoryY: Math.round(rng(-30, 30)),
+    accessoryRotate: Math.round(rng(-12, 12)),
+  });
 }

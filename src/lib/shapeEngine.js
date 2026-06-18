@@ -208,14 +208,46 @@ const EYE_RIGHT =
  * @param {object} params  { roundness, squish, wonk }
  * @param {object} [opts]  { ink = '#2b2440' }
  */
+// Canonical eye geometry centres (from eyes.svg) — used to transform, never redraw.
+const EYE_L_C = [388, 462];
+const EYE_R_C = [638, 464];
+const EYE_MID_X = 513;
+
+/**
+ * Build an SVG transform for one eye from the eye params. The canonical paths are
+ * never redrawn — only scaled/skewed/moved, so they stay the franchise eyes.
+ *   size 0..1 (0.5 = default), width 0..1, slant 0..1, spacing 0..1
+ *   side = -1 (left) | +1 (right) so slant tilts symmetrically + spacing pushes out.
+ */
+export function eyeTransform(side, eyes = {}) {
+  const size = (eyes.size ?? 0.5) * 1.2 + 0.4; // 0.4 → 1.6 scale
+  const widthMul = (eyes.width ?? 0.5) * 1.2 + 0.4; // 0.4 → 1.6 x-scale
+  const slantDeg = ((eyes.slant ?? 0.5) - 0.5) * 36; // ±18° tilt
+  const spacingPx = ((eyes.spacing ?? 0.5) - 0.5) * 160; // ±80px out/in
+  const c = side < 0 ? EYE_L_C : EYE_R_C;
+  const dx = side * spacingPx; // push outward (left eye left, right eye right)
+  const tilt = side * slantDeg; // mirror so both tilt "inward/outward" together
+  // translate spacing → about-centre: rotate(tilt) scale(widthMul*size, size)
+  return [
+    `translate(${dx.toFixed(1)} 0)`,
+    `translate(${c[0]} ${c[1]})`,
+    `rotate(${tilt.toFixed(2)})`,
+    `scale(${(widthMul * size).toFixed(3)} ${size.toFixed(3)})`,
+    `translate(${-c[0]} ${-c[1]})`,
+  ].join(" ");
+}
+
 export function buildShapeContract(params, opts = {}) {
   const ink = opts.ink || "#2b2440";
   const d = generateShapePath(params);
+  const eyes = params.eyes || {};
+  const tL = eyeTransform(-1, eyes);
+  const tR = eyeTransform(1, eyes);
   return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="display:none">
   <path id="mascot-background" d="${d}"/>
   <path id="mascot-body-path" d="${d}" fill="none" stroke="${ink}" stroke-width="34" stroke-linejoin="round"/>
-  <path id="mascot-eye-left-path" d="${EYE_LEFT}"/>
-  <path id="mascot-eye-right-path" d="${EYE_RIGHT}"/>
+  <path id="mascot-eye-left-path" transform="${tL}" d="${EYE_LEFT}"/>
+  <path id="mascot-eye-right-path" transform="${tR}" d="${EYE_RIGHT}"/>
 </svg>`;
 }

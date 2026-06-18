@@ -76,6 +76,24 @@
     return BASE_SHAPES[b] ?? BASE_SHAPES.round;
   }
 
+  // --- eye controls (transform the canonical eyes; 0.5 = default everywhere) ---
+  const EYE_SLIDERS = [
+    { id: "size", label: "Eye size" },
+    { id: "width", label: "Eye width" },
+    { id: "slant", label: "Slant" },
+    { id: "spacing", label: "Spacing" },
+  ];
+  let eyes = {
+    size: $iconState.shape?.eyes?.size ?? 0.5,
+    width: $iconState.shape?.eyes?.width ?? 0.5,
+    slant: $iconState.shape?.eyes?.slant ?? 0.5,
+    spacing: $iconState.shape?.eyes?.spacing ?? 0.5,
+  };
+  function onEye(id, value) {
+    eyes = { ...eyes, [id]: parseFloat(value) };
+    pushShape();
+  }
+
   $: usingShape = !!$iconState.shape;
   // Which sliders this shape exposes, with per-shape label overrides.
   $: activeSliders = (BASE_SHAPES_DEF(shapeBase).sliders ?? [
@@ -97,12 +115,13 @@
       wonk: $iconState.shape.wonk,
       points: $iconState.shape.points ?? 5,
     };
+    if ($iconState.shape.eyes) eyes = { ...eyes, ...$iconState.shape.eyes };
   }
 
   function pushShape() {
     const kind = BASE_SHAPES_DEF(shapeBase).kind ?? "super";
-    const shape = { base: shapeBase, kind, ...params };
-    setShape({ shape, contractSvg: buildShapeContract({ kind, ...params }) });
+    const shape = { base: shapeBase, kind, ...params, eyes };
+    setShape({ shape, contractSvg: buildShapeContract({ kind, ...params, eyes }) });
   }
 
   function pickBase(base) {
@@ -268,6 +287,22 @@
                     step={s.step}
                     value={params[s.id]}
                     on:input={(e) => onMorph(s.id, e.currentTarget.value)}
+                    on:change={() => play("tick")}
+                  />
+                </label>
+              {/each}
+
+              <p class="morph-subhead">Eyes</p>
+              {#each EYE_SLIDERS as e (e.id)}
+                <label class="morph-row">
+                  <span>{e.label}</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.02"
+                    value={eyes[e.id]}
+                    on:input={(ev) => onEye(e.id, ev.currentTarget.value)}
                     on:change={() => play("tick")}
                   />
                 </label>
@@ -521,6 +556,14 @@
     flex-direction: column;
     gap: var(--sp-2, 8px);
     margin-top: var(--sp-2, 8px);
+  }
+  .morph-subhead {
+    margin: var(--sp-2, 8px) 0 0;
+    font-size: var(--text-label, 0.7rem);
+    font-weight: var(--fw-label, 800);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--color-ink-faint, #9a90ad);
   }
   .place-head {
     display: flex;
