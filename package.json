@@ -1,7 +1,7 @@
 {
   "name": "iconmakeit",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The center-of-truth icon machine for the SoftStack mascot family — trace a drawing, pick a shape, dress it up, ship a whole PWA icon set.",
   "type": "module",
   "engines": {
