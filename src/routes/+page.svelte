@@ -48,8 +48,13 @@
     return [t.start, `${t.mid2}@0.5`, t.end];
   }
 
-  // Synthetic roster slot the traced contract gets registered under.
+  // Synthetic roster slot custom art (traced / generated shape) renders under.
+  // Register it as an EMPTY url at module scope (SSR + first client paint), so
+  // getCharacterUrl(CUSTOM_KEY) returns "" → <use href="#mascot-*"> resolves
+  // same-document from the FIRST frame. Without this it briefly falls back to the
+  // first roster character (ghost) and flashes before hydration swaps it in.
   const CUSTOM_KEY = "__traced__";
+  CHARACTERS[CUSTOM_KEY] = "";
 
   let mascot;
   // --- stage state pulled from the store -------------------------------------
@@ -63,7 +68,6 @@
   // the synthetic key, which resolves to an empty URL → the <use href="#mascot-*">
   // refs resolve same-document. No blob URLs = no revoke race during live morphing.
   $: stageCharacter = contractSvg ? CUSTOM_KEY : $iconState.character;
-  $: if (browser) CHARACTERS[CUSTOM_KEY] = ""; // same-document refs
 
   // The inline defs: extract just the inner nodes of the contract SVG so we can
   // drop them into a hidden <svg> in the page (the ids the Mascot <use>s).
