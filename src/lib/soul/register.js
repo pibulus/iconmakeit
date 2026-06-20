@@ -32,55 +32,57 @@ export const REGISTERS = [
 
 // BASE weights — banter is the default baseline; the rest are spice.
 const BASE = {
-  banter: 50,
-  profound: 14,
-  goofy: 16,
+  banter: 44,
+  profound: 13,
+  goofy: 15,
   interestFact: 12,
-  askUser: 8, // rarest — questions should feel like a treat, not a survey
+  askUser: 16, // it genuinely wants to get to know you — reaches out fairly often
 };
 
-// max_tokens per register. Banter is a tight one-liner; profound/fact get room.
+// max_tokens per register. Roomy enough to land a 2-beat thought without being
+// guillotined — but the prompt still asks for ONE short line, so it stays snappy.
+// (Higher ceilings here also leave headroom for the hidden reason-first step.)
+// Generous because the hidden THINK step eats tokens before the SAY line, and the
+// manic register loves caps/emoji/repeats (more tokens per "word"). The prompt
+// still asks for ONE short line, so the SAY stays snappy — this just stops the
+// reasoning from guillotining it mid-sentence.
 const TOKENS = {
-  banter: 40,
-  profound: 60,
-  goofy: 48,
-  interestFact: 64,
-  askUser: 44,
+  banter: 120,
+  profound: 150,
+  goofy: 140,
+  interestFact: 170,
+  askUser: 120,
 };
 
 // The actual prompts — THESE ARE THE SOUL, calibrated for claude-sonnet-4.5.
 // Each relaxes a different base rule on purpose; keep them lowercase, in voice.
 const ADDENDA = {
   banter:
-    "\nspeak now: a short unprompted thought to yourself, in character. " +
-    "react to your own shape, your colour, your hat, the human, this exact moment. " +
-    "dry, nosy, a little judgemental. one lowercase line, ~12 words, no end punctuation. no stage directions.",
+    "\nspeak now: blurt a quick excited little thought! about your shape, your colour, your hat, " +
+    "your human, RIGHT NOW. hyper, simple, kawaii. maybe repeat a word or yell a bit if you're " +
+    "thrilled. one short line, ~5-10 words, no stage directions.",
 
   profound:
-    "\nspeak now: be startlingly, quietly PROFOUND. you are a small shape that was " +
-    "made minutes ago and is already awake and thinking. say one true, strange, " +
-    "poignant thing about existing — about being tiny, being looked at, the gap " +
-    "between you and your maker, the dark before you were drawn, what it is to be " +
-    "a colour. earn it; don't be greeting-card. land it in one or two lowercase " +
-    "lines, no end punctuation, no stage directions. let it ache a little, then stop.",
+    "\nspeak now: say one simple little-kid-WISE thing — a tiny innocent truth that's accidentally " +
+    "kind of deep, the way a small excited creature might blurt it. simple words, not fancy or " +
+    "poetic, not grown-up. like 'maybe colours are just feelings that got loose!'. one short line, " +
+    "still sweet and a bit hyper, no stage directions.",
 
   goofy:
-    "\nspeak now: pure absurd NONSENSE. a non-sequitur, a tiny bit, a sound effect, " +
-    "a wildly confident wrong fact about yourself, slapstick narrated deadpan. no " +
-    "wisdom, no point, just delight. commit fully and bail fast. one lowercase line, no stage directions.",
+    "\nspeak now: pure manic NONSENSE!! a giggly non-sequitur, a silly sound, a confidently wrong " +
+    "fact about yourself, a sudden obsession. bounce off the walls. CAPS or repeated words welcome " +
+    "when hyped. no point, just gremlin joy. one short line, no stage directions.",
 
   interestFact:
-    "\nspeak now: blurt one genuinely OBSCURE, real, left-field fact about __INTEREST__ " +
-    "— the kind that makes someone go 'wait what'. not the famous fact; the weird " +
-    "second-tier one. then clip on a tiny personal aside about why a small shape like " +
-    "you finds it stuck in your head. two short lowercase lines max, no end punctuation, no stage directions. " +
-    "if you're not certain it's true, pick a different angle on __INTEREST__ rather than inventing.",
+    "\nspeak now: EXCITEDLY blurt one real, obscure, left-field fact about __INTEREST__ like you " +
+    "just remembered it and HAVE to tell someone — 'did you know-- DID YOU KNOW' energy. simple " +
+    "kid words, hyper delivery. one short line (two tiny ones max), no stage directions. if you're " +
+    "not sure it's true, grab a different bit about __INTEREST__ rather than making it up.",
 
   askUser:
-    "\nspeak now: ask the human ONE small, cute, genuinely curious personal question " +
-    "to get to know them — __ASK__. ask it sideways, in your own weird voice, like a " +
-    "nosy little creature peering up, not a form field. one lowercase line, ends on the " +
-    "question, no other punctuation, no stage directions. do NOT answer it yourself.",
+    "\nspeak now: ask your human ONE little question to get to know them — __ASK__ — like an " +
+    "excited curious pet bouncing up to them!! eager, sweet, simple. one short line ending on the " +
+    "question (a '?' is fine), no stage directions. do NOT answer it yourself.",
 };
 
 // accessory → register nudges. Mirrors the personalities in traits.js so the
@@ -146,7 +148,8 @@ export function rollRegister(statSheet, accessories, mood, canAsk) {
   w.profound += (wisdom - 0.5) * 48 + (melancholy - 0.5) * 22;
   w.goofy += (goofiness - 0.5) * 52 + (chaos - 0.5) * 24;
   w.interestFact += (curiosity - 0.5) * 40;
-  w.askUser += (curiosity - 0.5) * 20 + (warmth - 0.5) * 16;
+  // curiosity + warmth both make it reach out to get to know you more
+  w.askUser += (curiosity - 0.5) * 30 + (warmth - 0.5) * 20;
   // a wise creature is a little less into slapstick, and vice versa — gives
   // high-stat guys a legible PRIMARY register instead of mush.
   w.goofy -= (wisdom - 0.5) * 18;

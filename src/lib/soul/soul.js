@@ -43,6 +43,7 @@ import {
   unknownSlots,
   wipeProfile,
 } from "./userProfile.js";
+import { noteEvent, touchSeen } from "./presence.js";
 import { iconState, patchState } from "$lib/iconState.js";
 import {
   registerMascotTheme,
@@ -107,6 +108,7 @@ function startWatch() {
     if (now - lastReactAt < REACT_COOLDOWN_MS) return; // don't babble on slider drags
     lastReactAt = now;
     body.lastTended = now; // editing it counts as attention
+    noteEvent(`changed your ${what}`);
     say("changed", what);
   });
 }
@@ -276,6 +278,7 @@ export function pokeSoul() {
   body.lastTended = Date.now();
   body.stim = Math.min(1.6, body.stim + SOUL.tune.stimPerPoke);
   memory.learnTend(senseVector());
+  noteEvent("gave you a little poke");
   fx?.poke(1); // the climbing bounce
   fx?.burst(1 + (Math.random() < 0.4 ? 1 : 0)); // a kawaii pop or two
   if (body.stim > SOUL.tune.overstimAt) say("overstim");
@@ -288,6 +291,7 @@ export function feedSoul(colourName) {
   body.hunger = Math.max(0, body.hunger - SOUL.tune.feedSatiates);
   body.lastTended = Date.now();
   memory.learnTend(senseVector());
+  noteEvent(`fed you something ${colourName || "colourful"}`);
   fx?.poke(0.8); // a happy little hop
   fx?.burst(2);
   say("fed", colourName);
@@ -408,7 +412,10 @@ export function wake() {
   scheduleAuto();
   fx?.startAmbient(); // begin the kawaii chatter ring
   fx?.poke(1); // a little hello-hop as he wakes
-  say("born"); // hello world
+  say("born"); // hello world — reads the "you were away X" gap from the OLD stamp
+  // stamp the visit AFTER the born line has read the previous gap (its fetch is
+  // already in flight). Next wake measures from now.
+  setTimeout(touchSeen, 2500);
 }
 
 export function sleep() {

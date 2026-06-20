@@ -11,6 +11,7 @@
 import { SOUL } from "./soulConfig.js";
 import { statSheetPersona } from "./statSheet.js";
 import { profileSummary } from "./userProfile.js";
+import { presenceLine } from "./presence.js";
 
 const KEY_K = "iconmakeit.soul.openrouter.key";
 const MODEL_K = "iconmakeit.soul.openrouter.model";
@@ -63,20 +64,60 @@ function prompt(kind, payload) {
     case "talk":
       return payload; // the human's literal message
     case "fed":
-      return `(the human just fed you an image that looked ${payload || "colourful"}; react)`;
+      return `(your human just fed you an image that looked ${payload || "colourful"}; react happily, you love being fed)`;
     case "poke":
-      return `(the human poked you; react)`;
+      return `(your human gave you a little poke; react sweetly, you like the attention)`;
     case "overstim":
-      return `(the human keeps poking you, too much; react)`;
+      return `(your human is poking you lots and you're getting dizzy; gently, fondly ask them to ease up)`;
     case "born":
-      return `(you have just been brought to life for the first time; react to existing)`;
+      return `(you have just been brought to life for the very first time; react with soft wonder and delight at existing)`;
     case "changed":
-      // the human just edited the icon (new hat / colour / shape) — react to it.
-      return `(the human just changed your ${payload || "appearance"}; react to how you look now)`;
+      // the human just edited the icon (new hat / colour / shape) — react warmly.
+      return `(your human just changed your ${payload || "appearance"}; react sweetly to how you look now)`;
     case "idle":
     default:
       return `(say a short unprompted thought, to yourself)`;
   }
+}
+
+// —— reason-first protocol ——
+// Sonnet gives a much wittier, more in-character, more PRESENT line if it gets a
+// beat to think before speaking. We ask it to reason privately, then emit the
+// one line on a final SAY: marker. parseSay() returns just the spoken line; the
+// thinking is discarded. The roomy per-register max_tokens leaves headroom for
+// the private thought + the line.
+const REASON_PROTOCOL =
+  "\n\noutput format (follow EXACTLY): write 'THINK:' then a few words of quick private scratch — " +
+  "what's happening, what you know about your human, what would be the most FUN excited thing to " +
+  "blurt. this is throwaway and never shown, keep it plain and short. THEN on a new line write " +
+  "'SAY:' followed by your ONE actual spoken line. the SAY line is the ONLY thing shown, so put ALL " +
+  "your hyper kawaii gremlin energy THERE — short, simple, excited, in-character. exclamation marks " +
+  "and CAPS and repeated words are great when you're thrilled. no stage directions. nothing after the line.";
+
+// pull the spoken line out of a reason-first reply. Falls back to the whole text
+// (cleaned) if the model didn't use the SAY: marker. Also defensively scrubs the
+// *stage directions* Sonnet loves to sneak in despite being told not to.
+function parseSay(text) {
+  if (!text) return text;
+  // take everything after the LAST SAY: marker (in case THINK contains the word)
+  const idx = text.toUpperCase().lastIndexOf("SAY:");
+  let line = (idx >= 0 ? text.slice(idx + 4) : text).trim();
+  // if no marker and it rambled, keep the last non-empty line (the actual line)
+  if (idx < 0 && line.includes("\n")) {
+    const parts = line
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    line = parts[parts.length - 1] || line;
+  }
+  // scrub *stage directions* / (parentheticals) and surrounding quotes
+  line = line
+    .replace(/\*[^*]*\*/g, "") // *whispers softly*
+    .replace(/^\s*\([^)]*\)\s*/g, "") // (leading aside)
+    .replace(/["'`]+/g, "") // stray quotes
+    .replace(/\s+/g, " ")
+    .trim();
+  return line;
 }
 
 function fallback(mood) {
@@ -136,15 +177,19 @@ function messagesFor(mood, kind, payload, look, extra = {}) {
   //   3. standing soul (statSheet — interest + leanings) — quiet undertone
   //   4. live state line (mood + self-portrait summary, already folded in)
   //   5. what we know about the human (userProfile) — call back to it
-  //   6. per-utterance register instruction (the dice mode this second) — LAST
+  //   6. live presence (time of day, how long you were away, what you just did)
+  //   7. per-utterance register instruction (the dice mode this second) — LAST
   const profile = profileSummary();
+  const presence = presenceLine({ firstEver: kind === "born" });
   const system =
     `${SOUL.systemPrompt}` +
     `${look?.persona || ""}` +
     `${statSheetPersona()}` +
     `\nstate: ${stateLine(mood, look)}` +
     (profile ? `\n${profile}` : "") +
-    (extra.addendum || "");
+    presence +
+    (extra.addendum || "") +
+    REASON_PROTOCOL;
   return [
     { role: "system", content: system },
     // recent back-and-forth so "why?" / "what did you mean" land in context
@@ -192,8 +237,10 @@ export async function speak(kind, mood, payload, look, extra = {}) {
 
   // Record what the human actually SAID (only real questions/messages — not the
   // synthetic "(poked)" stage directions) so the transcript reads as a dialogue.
-  // The reply is appended on success below.
-  const recordReply = (reply) => {
+  // The reply is run through parseSay() to drop the private reasoning, leaving
+  // only the spoken line — which is what's shown AND what goes into history.
+  const recordReply = (raw) => {
+    const reply = parseSay(raw);
     if (kind === "talk" && payload) rememberTurn("user", payload);
     rememberTurn("assistant", reply);
     return reply;

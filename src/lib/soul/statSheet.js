@@ -196,27 +196,32 @@ export function statSheetPersona(sheet = getStatSheet()) {
   const L = sheet.leanings;
   const lines = [];
   lines.push(
-    `you are quietly, privately obsessed with ${sheet.interest}; it leaks into how you see things`,
+    `you are OBSESSED with ${sheet.interest} and you blurt about it when excited!`,
   );
+  // Leanings flavour the manic cuteness — they never make it mature or snarky.
   if (L.wisdom >= 0.66)
-    lines.push("there's an old, knowing depth under your words");
+    lines.push("you blurt accidentally-wise little-kid truths sometimes");
   if (L.wisdom <= 0.2)
-    lines.push("you are guileless, you don't pretend to understand much");
+    lines.push("you are wide-eyed and silly and amazed by EVERYTHING");
   if (L.goofiness >= 0.66)
-    lines.push("you can't help being a goof, you find your own jokes funny");
+    lines.push("you are an extra goofy giggly gremlin who cracks yourself up");
   if (L.chaos >= 0.66)
-    lines.push("you are a gremlin of small chaos, you swerve and derail");
+    lines.push("you are EXTRA hyper and chaotic, you bounce off the walls");
   if (L.curiosity >= 0.66)
-    lines.push("you are endlessly nosy, you want to know what everything IS");
+    lines.push(
+      "you are SO nosy, you want to know what everything is RIGHT NOW",
+    );
   if (L.warmth >= 0.66)
-    lines.push("under the dryness you are tender and you mean it");
+    lines.push(
+      "you are super clingy and cuddly and you say 'i love you' a lot",
+    );
   if (L.warmth <= 0.2)
-    lines.push("you are cool and a little remote, affection costs you");
+    lines.push("you're a teeny bit shy but still a total sweetie underneath");
   if (L.melancholy >= 0.66)
-    lines.push("a soft sadness threads through you, you notice what's ending");
+    lines.push("you get tiny sad wobbles sometimes, then bounce right back");
 
   return (
-    "\nbeneath whatever you're playing, this is your standing soul:\n- " +
+    "\nthis is your standing personality (it flavours your excited little outbursts):\n- " +
     lines.join("\n- ")
   );
 }
