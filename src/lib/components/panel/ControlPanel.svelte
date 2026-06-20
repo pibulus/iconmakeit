@@ -25,6 +25,7 @@
     setSource,
     setTraced,
     setShape,
+    setCharacter,
     setAccessories,
     setAccessoryScale,
     setAccessoryPlacement,
@@ -49,11 +50,17 @@
   const dispatch = createEventDispatcher();
 
   // --- generative shape (base feel + per-shape morph sliders) ----------------
-  // Chips come from the engine's SHAPE_ORDER (6 = balanced grid).
-  const SHAPE_BASES = SHAPE_ORDER.map((value) => ({
-    value,
-    label: value[0].toUpperCase() + value.slice(1),
-  }));
+  // Chips come from the engine's SHAPE_ORDER, plus "Ghost" — the gold-class
+  // TalkType ghost outline (a ready character, not a generated shape). Picking it
+  // renders art/ghost.svg instead of a morphable silhouette.
+  const GHOST_BASE = "ghost";
+  const SHAPE_BASES = [
+    ...SHAPE_ORDER.map((value) => ({
+      value,
+      label: value[0].toUpperCase() + value.slice(1),
+    })),
+    { value: GHOST_BASE, label: "Ghost" },
+  ];
   // Slider display config. Each shape's BASE_SHAPES.sliders picks which appear,
   // and BASE_SHAPES.labels can rename one (e.g. roundness → "Spikiness" for star).
   const SLIDER_DEFS = {
@@ -95,6 +102,10 @@
   }
 
   $: usingShape = !!$iconState.shape;
+  // The ghost character also counts as a "base" selection (highlighted chip, no
+  // morph sliders) even though it isn't a generated shape.
+  $: usingGhost = !$iconState.shape && $iconState.character === GHOST_BASE && !$iconState.contractSvg;
+  $: selectedBase = usingShape ? shapeBase : usingGhost ? GHOST_BASE : null;
   // Which sliders this shape exposes, with per-shape label overrides.
   $: activeSliders = (BASE_SHAPES_DEF(shapeBase).sliders ?? [
     "roundness",
@@ -127,6 +138,12 @@
   function pickBase(base) {
     play("click");
     shapeBase = base;
+    // Ghost = the canonical TalkType outline (a character, not a generated shape).
+    // setCharacter clears the contractSvg so the mascot renders art/ghost.svg.
+    if (base === GHOST_BASE) {
+      setCharacter(GHOST_BASE);
+      return;
+    }
     const b = BASE_SHAPES_DEF(base);
     params = {
       roundness: b.roundness,
@@ -271,7 +288,7 @@
           <Picker
             label="Make a shape"
             options={SHAPE_BASES}
-            value={usingShape ? shapeBase : null}
+            value={selectedBase}
             columns={3}
             on:change={(e) => pickBase(e.detail)}
           />

@@ -83,7 +83,7 @@ export function setTraced({ contractSvg, renderSvg }) {
   patchState({ contractSvg, renderSvg, template: null });
 }
 
-/** Switch to a built-in roster character (drops any traced custom art). */
+/** Switch to a built-in roster character (drops any traced custom art + shape). */
 export function setCharacter(character) {
   patchState({
     character,
@@ -91,6 +91,7 @@ export function setCharacter(character) {
     renderSvg: null,
     source: null,
     template: null,
+    shape: null, // a character isn't a generated shape — clear it so the picker reads clean
   });
 }
 

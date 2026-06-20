@@ -44,12 +44,13 @@ import {
   wipeProfile,
 } from "./userProfile.js";
 import { noteEvent, touchSeen } from "./presence.js";
-import { iconState, patchState } from "$lib/iconState.js";
 import {
-  registerMascotTheme,
-  setTheme as setEngineTheme,
-} from "$lib/components/mascot/index.js";
-import { paletteFromStops } from "$lib/mascotThemes.js";
+  ensureSoulTheme,
+  pushColour,
+  clearSoulColour,
+} from "./soulThemeEngine.js";
+import { iconState, patchState } from "$lib/iconState.js";
+import { setTheme as setEngineTheme } from "$lib/components/mascot/index.js";
 
 // —— public stores the UI subscribes to ——
 export const alive = writable(false); // is the guy awake?
@@ -127,41 +128,9 @@ let fx = null;
 // by the soul (built in wake, torn down in sleep). Driven per-frame by the fx RAF.
 let colour = null;
 
-// —— live recolour: how the engine's "#start,#end" actually reaches the mascot ——
-// setCustomGradient alone only sets the iconState FIELD — it does NOT repaint the
-// live mascot (that needs a registered theme the engine points at). So we register
-// a dedicated "soul" theme ONCE (so the mascot's <use fill> targets its gradient
-// def), then each frame write the 5 stop colours as inline CSS custom properties
-// on :root — inline custom props win over the injected <style> and are the cheapest
-// possible per-frame recolour (no def rebuild, no remount).
-const SOUL_THEME = "__soul__";
-let soulThemeReady = false;
-function ensureSoulTheme(startHex, endHex) {
-  registerMascotTheme(SOUL_THEME, paletteFromStops(startHex, endHex));
-  setEngineTheme(SOUL_THEME); // point the live mascot at the soul gradient def
-  soulThemeReady = true;
-}
-function pushColour(str) {
-  const [start, end] = String(str).split(",");
-  if (!start || !end) return;
-  if (!soulThemeReady) ensureSoulTheme(start, end);
-  // expand the 2 stops into the full named palette and write each as an inline
-  // :root custom property (overrides the stylesheet var → instant live recolour)
-  const pal = paletteFromStops(start, end);
-  const root = document.documentElement.style;
-  root.setProperty(`--mascot-${SOUL_THEME}-start`, pal.start);
-  root.setProperty(`--mascot-${SOUL_THEME}-mid1`, pal.mid1);
-  root.setProperty(`--mascot-${SOUL_THEME}-mid2`, pal.mid2);
-  root.setProperty(`--mascot-${SOUL_THEME}-mid3`, pal.mid3);
-  root.setProperty(`--mascot-${SOUL_THEME}-end`, pal.end);
-}
-function clearSoulColour() {
-  const root = document.documentElement.style;
-  for (const k of ["start", "mid1", "mid2", "mid3", "end"]) {
-    root.removeProperty(`--mascot-${SOUL_THEME}-${k}`);
-  }
-  soulThemeReady = false;
-}
+// Live recolour (registers the __soul__ theme, writes :root vars per frame, and
+// does the animator colour-ownership handshake) lives in soulThemeEngine.js — the
+// single owner of "make the live mascot wear the soul's colour". See that module.
 function startFx() {
   if (fx) fx.destroy();
   fx = createCreatureFx({
@@ -392,11 +361,12 @@ export function wake() {
 
   // Build the colour engine and capture the user's chosen gradient as RESTING —
   // their colours are the creature's true identity; emotions only TINT them.
-  // Must exist before startFx() (which hands it to the per-frame fx RAF) and
-  // before the first tick() (which sets its mood target). push = pushColour does
-  // the real live recolour (registers the soul theme + writes :root vars).
+  // Must exist before startFx() (drives colour.frame in the RAF) and before the
+  // first tick() (which sets its mood target). The soul tints the theme the
+  // mascot is ALREADY using (s.theme) — pushColour overrides that theme's CSS
+  // vars live, so its flowing gradient wears the soul's colour.
   const rest = restingStopsFrom(s);
-  ensureSoulTheme(rest[0], rest[1]); // point the mascot at the soul gradient now
+  ensureSoulTheme(s.theme); // claim colour ownership of the user's current theme
   colour = createColourEngine({
     getMood: () => get(moodStore),
     push: pushColour,
@@ -435,8 +405,9 @@ export function sleep() {
   moodStore.set(null);
   speechStore.set(null);
 
-  // restore the design exactly as the user left it, and point the live engine back
-  // at the user's own theme (we'd switched it to the soul theme while alive)
+  // restore the design exactly as the user left it. (We tint the user's own theme
+  // live rather than switching themes, so there's no theme to switch back — but
+  // re-assert the engine theme defensively in case anything drifted.)
   if (designSnapshot) {
     patchState(designSnapshot);
     setEngineTheme(
