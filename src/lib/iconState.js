@@ -28,6 +28,7 @@ import { writable } from "svelte/store";
 import { buildShapeContract, BASE_SHAPES, SHAPE_ORDER } from "./shapeEngine.js";
 import { getAccessoryNames } from "./components/mascot/index.js";
 import { iconThemes } from "./mascotThemes.js";
+import { onShuffle as rerollSoul } from "./soul/statSheet.js";
 
 // iconmakeit's brand/default face IS a generated shape — the app's mascot is made
 // by its own machine. A friendly round badge with gentle wonk.
@@ -203,4 +204,9 @@ export function shuffleState() {
     accessoryY: Math.round(rng(-30, 30)),
     accessoryRotate: Math.round(rng(-12, 12)),
   });
+
+  // Re-shuffle = reincarnation: roll a brand-new standing soul (interest +
+  // leanings) to go with the new body. (Pure localStorage write; no circular
+  // dep — statSheet.js imports nothing.)
+  rerollSoul();
 }

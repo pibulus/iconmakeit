@@ -31,12 +31,76 @@
   import { iconState, shuffleState } from "$lib/iconState";
   import { isSupporter } from "$lib/supporterService.js";
   import { play } from "$lib/soundService.js";
+  import SoulStage from "$lib/soul/SoulStage.svelte";
+  import { alive, pokeSoul, feedSoul } from "$lib/soul/soul.js";
 
   function handleShuffle() {
     shuffleState();
     setEngineTheme($iconState.theme); // keep the live mascot recolour in sync
     play("select");
     mascot?.pulse();
+  }
+
+  // --- alive mode: feed the guy by dropping an image on the stage -------------
+  // Only active while $alive. The brain "tastes" the image's average colour and
+  // gets less hungry. Mirrors glitchpet's feed path. When asleep, the stage's
+  // normal behaviour (nothing) is untouched.
+  async function handleStageDrop(e) {
+    if (!$alive) return; // design mode: ignore drops here (the panel owns upload)
+    e.preventDefault();
+    const imgs = [...(e.dataTransfer?.files || [])].filter((f) =>
+      f.type.startsWith("image/"),
+    );
+    for (const f of imgs) {
+      const name = await imageColorName(f).catch(() => "colourful");
+      mascot?.react?.(1);
+      mascot?.pulse?.();
+      feedSoul(name);
+    }
+  }
+  function handleStageDragOver(e) {
+    if ($alive) e.preventDefault(); // allow the drop only while alive
+  }
+
+  // average colour of an image → a rough human name (derived live, not hardcoded)
+  function imageColorName(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 16;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const d = ctx.getImageData(0, 0, 16, 16).data;
+        let r = 0,
+          g = 0,
+          b = 0,
+          n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          r += d[i];
+          g += d[i + 1];
+          b += d[i + 2];
+          n++;
+        }
+        URL.revokeObjectURL(url);
+        resolve(colourName({ r: r / n, g: g / n, b: b / n }));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject();
+      };
+      img.src = url;
+    });
+  }
+  function colourName({ r, g, b }) {
+    const max = Math.max(r, g, b),
+      min = Math.min(r, g, b),
+      l = (max + min) / 2;
+    if (max - min < 25) return l < 70 ? "dark" : l > 185 ? "bright" : "grey";
+    if (r >= g && r >= b) return g > b ? "warm orange" : "red";
+    if (g >= r && g >= b) return "green";
+    return "blue";
   }
   import {
     copyContractSvg,
@@ -200,31 +264,59 @@
       <AnimatedTitle />
     </header>
 
-    <div class="stage">
+    <div
+      class="stage"
+      class:alive={$alive}
+      on:dragover={handleStageDragOver}
+      on:drop={handleStageDrop}
+      role="presentation"
+    >
       <div class="stage-glow" aria-hidden="true"></div>
-      {#key stageKey}
-        <div class="mascot-box">
-          <Mascot
-            bind:this={mascot}
-            character={stageCharacter}
-            accessory={accessories}
-            {accessoryScale}
-            accessoryX={$iconState.accessoryX}
-            accessoryY={$iconState.accessoryY}
-            accessoryRotate={$iconState.accessoryRotate}
-            behavior={$iconState.behavior}
-            ariaLabel="Your mascot"
-            on:activate={() => mascot?.pulse()}
-          />
-        </div>
-      {/key}
+
+      <!-- Stable bounce wrapper (NOT inside {#key}) so the spring transform
+           survives shape changes. The mascot box keys/remounts inside it.
+           The alive-mode fx engine finds these by class — no prop threading. -->
+      <div class="bounce-wrap">
+        {#key stageKey}
+          <div class="mascot-box">
+            <Mascot
+              bind:this={mascot}
+              character={stageCharacter}
+              accessory={accessories}
+              {accessoryScale}
+              accessoryX={$iconState.accessoryX}
+              accessoryY={$iconState.accessoryY}
+              accessoryRotate={$iconState.accessoryRotate}
+              behavior={$iconState.behavior}
+              ariaLabel="Your mascot"
+              on:activate={() => {
+                mascot?.pulse();
+                pokeSoul();
+              }}
+            />
+          </div>
+        {/key}
+      </div>
+
+      <!-- floater layer: words/kaomoji drift in a ring around the body -->
+      <div class="flayer" aria-hidden="true"></div>
+
+      <!-- alive-mode overlay: lives inside the stage so the speech bubble can
+           position over the mascot. Renders nothing visible until toggled on. -->
+      <SoulStage />
     </div>
 
     <button type="button" class="shuffle-btn" on:click={handleShuffle}>
       🎲 Surprise me
     </button>
 
-    <p class="hint">Tap the mascot to make him wiggle</p>
+    <p class="hint">
+      {#if $alive}
+        Poke him · talk to him · drop an image to feed him
+      {:else}
+        Tap the mascot to make him wiggle
+      {/if}
+    </p>
 
     <footer class="page-footer">
       <Footer
@@ -352,10 +444,107 @@
     to   { opacity: 1.0;  transform: scale(1.04); }
   }
 
+  /* Bounce wrapper — the alive-mode spring writes transform here. Sized to the
+     mascot (NOT blanketing the stage) so it never intercepts clicks on the
+     toggle/hint around it. The .stage is grid place-items:center, so this sits
+     centred without absolute positioning. */
+  .bounce-wrap {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(400px, 58vw);
+    height: min(400px, 58vw);
+    transform-origin: center bottom;
+    will-change: transform;
+    pointer-events: none; /* clicks pass through the wrapper… */
+  }
+  .bounce-wrap :global(.mascot-container) {
+    pointer-events: auto; /* …but the mascot button itself stays clickable */
+  }
+
   .mascot-box {
     position: relative;
     width: 78%;
     height: 78%;
+  }
+
+  /* ── Floater layer — words/kaomoji/glitch drift in a ring around the body.
+     Covers the whole stage; spans are positioned absolutely by the fx engine. */
+  .flayer {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .flayer :global(.float) {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-weight: 700;
+    pointer-events: none;
+    will-change: transform, opacity;
+    text-shadow:
+      0 1px 0 var(--ds-bg, #fff),
+      0 0 4px var(--ds-bg, #fff),
+      0 0 4px var(--ds-bg, #fff);
+    animation: floatlife var(--life, 2000ms) ease-out forwards;
+  }
+  .flayer :global(.float.speech) {
+    font-size: 14px;
+    max-width: 180px;
+    text-align: center;
+    color: var(--color-ink, #1a1410);
+    line-height: 1.25;
+  }
+  .flayer :global(.float.emote) {
+    font-size: 19px;
+    color: var(--accent, #c98bff);
+    white-space: nowrap;
+  }
+  .flayer :global(.float.glitch) {
+    font-size: 15px;
+    color: #d11e87;
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+  @keyframes floatlife {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.7) rotate(0);
+    }
+    18% {
+      opacity: 1;
+      transform: translate(-50%, -50%)
+        translate(calc(var(--dx) * 0.25), calc(var(--dy) * 0.25)) scale(1)
+        rotate(var(--rot));
+    }
+    72% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1)
+        rotate(var(--rot));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flayer :global(.float) {
+      animation: fadeonly var(--life, 2000ms) ease-out forwards;
+    }
+    @keyframes fadeonly {
+      0% {
+        opacity: 0;
+      }
+      18% {
+        opacity: 1;
+      }
+      72% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
   }
 
   /* ── Tap hint ── */

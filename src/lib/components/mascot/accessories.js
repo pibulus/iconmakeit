@@ -68,6 +68,36 @@ export const ACCESSORIES = {
     `,
   },
 
+  // Wizard hat — a tall pointed cone with a slight bend at the tip, a wide brim,
+  // and little stars. The arcane headwear. Pairs with the "wizard" trait (riddles).
+  "wizard-hat": {
+    label: "Wizard hat",
+    personality: "drift",
+    svg: `
+      <g stroke="${INK}" stroke-width="20" stroke-linejoin="round" stroke-linecap="round">
+        <!-- wide floppy brim -->
+        <ellipse cx="512" cy="205" rx="280" ry="56" fill="#5b3aa8"/>
+        <!-- the tall cone, bending slightly to the right near the drooping tip -->
+        <path d="M 512 210
+                 C 470 210 414 200 396 184
+                 C 430 70 470 -30 548 -118
+                 C 590 -84 596 -36 590 8
+                 C 612 40 632 96 648 166
+                 C 614 196 560 210 512 210 Z" fill="#6b46c1"/>
+        <!-- a little band where cone meets brim -->
+        <path d="M 404 178 Q 512 210 636 172" fill="none" stroke="#3d2a73" stroke-width="22"/>
+        <!-- bent drooping tip with a tiny pom -->
+        <circle cx="556" cy="-120" r="20" fill="#ffd84d" stroke-width="14"/>
+        <!-- arcane stars sprinkled on the cone -->
+        <g fill="#ffd84d" stroke="none">
+          <path d="M 500 70 l 9 22 23 2 -18 15 6 23 -20 -13 -20 13 6 -23 -18 -15 23 -2 z"/>
+          <path d="M 560 130 l 6 15 16 1 -12 10 4 16 -14 -9 -14 9 4 -16 -12 -10 16 -1 z"/>
+          <path d="M 470 145 l 5 12 13 1 -10 8 3 13 -11 -7 -11 7 3 -13 -10 -8 13 -1 z"/>
+        </g>
+      </g>
+    `,
+  },
+
   // Cowboy hat — yeehaw. Wide curled brim + crown.
   "cowboy-hat": {
     label: "Cowboy hat",
