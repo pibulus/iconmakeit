@@ -212,7 +212,11 @@ async function say(kind, payload) {
     // profound / goofy / interest-fact / ask-the-human-a-question — weighted by
     // the standing stat sheet, the accessories, and the mood. Direct questions
     // (kind === "talk") bypass the dice and are always answered in-character.
-    let extra = {};
+    // Reactive lines (poke/fed/born/changed/talk) need a roomy budget too — the
+    // hidden THINK step eats tokens before SAY, so the old 40-token default cut
+    // them off mid-reasoning (the bubble then showed raw THINK text). 130 leaves
+    // headroom for the think + a snappy SAY line.
+    let extra = { maxTokens: 130 };
     if (kind === "idle") {
       const roll = rollRegister(
         getStatSheet(),

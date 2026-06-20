@@ -87,31 +87,39 @@ function prompt(kind, payload) {
 // thinking is discarded. The roomy per-register max_tokens leaves headroom for
 // the private thought + the line.
 const REASON_PROTOCOL =
-  "\n\noutput format (follow EXACTLY): write 'THINK:' then a few words of quick private scratch — " +
-  "what's happening, what you know about your human, what would be the most FUN excited thing to " +
-  "blurt. this is throwaway and never shown, keep it plain and short. THEN on a new line write " +
-  "'SAY:' followed by your ONE actual spoken line. the SAY line is the ONLY thing shown, so put ALL " +
+  "\n\noutput format (follow EXACTLY): write 'THINK:' then AT MOST ~10 words of quick private scratch — " +
+  "what's happening + what would be the most FUN thing to blurt. keep it TINY; it's throwaway and " +
+  "never shown. THEN immediately on a new line write 'SAY:' followed by your ONE actual spoken line. " +
+  "you MUST always reach the SAY line. the SAY line is the ONLY thing shown, so put ALL " +
   "your hyper kawaii gremlin energy THERE — short, simple, excited, in-character. exclamation marks " +
   "and CAPS and repeated words are great when you're thrilled. no stage directions. nothing after the line.";
 
-// pull the spoken line out of a reason-first reply. Falls back to the whole text
-// (cleaned) if the model didn't use the SAY: marker. Also defensively scrubs the
-// *stage directions* Sonnet loves to sneak in despite being told not to.
+// pull the spoken line out of a reason-first reply. The model writes
+// "THINK: ... \n SAY: <line>"; we return only the SAY line. Critically, if it ran
+// out of tokens mid-THINK and never reached SAY, we return "" — NEVER the raw
+// reasoning (that's the bug where the bubble showed all its "THINK: ..." text).
 function parseSay(text) {
-  if (!text) return text;
-  // take everything after the LAST SAY: marker (in case THINK contains the word)
+  if (!text) return "";
+  // everything after the LAST SAY: marker (THINK may contain the word "say")
   const idx = text.toUpperCase().lastIndexOf("SAY:");
-  let line = (idx >= 0 ? text.slice(idx + 4) : text).trim();
-  // if no marker and it rambled, keep the last non-empty line (the actual line)
-  if (idx < 0 && line.includes("\n")) {
-    const parts = line
+  let line;
+  if (idx >= 0) {
+    line = text.slice(idx + 4).trim();
+  } else if (/^\s*THINK\s*:/i.test(text)) {
+    // a THINK block with no SAY → cut off mid-reasoning. Show nothing.
+    return "";
+  } else {
+    // no protocol markers at all → treat the (last) line as the spoken line
+    const parts = text
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    line = parts[parts.length - 1] || line;
+    line = parts[parts.length - 1] || text.trim();
   }
-  // scrub *stage directions* / (parentheticals) and surrounding quotes
+  // scrub *stage directions* / leading (parentheticals) / stray quotes / a stray
+  // leading "THINK:" if any slipped through
   line = line
+    .replace(/^\s*THINK\s*:.*?SAY\s*:/is, "") // belt-and-suspenders
     .replace(/\*[^*]*\*/g, "") // *whispers softly*
     .replace(/^\s*\([^)]*\)\s*/g, "") // (leading aside)
     .replace(/["'`]+/g, "") // stray quotes
