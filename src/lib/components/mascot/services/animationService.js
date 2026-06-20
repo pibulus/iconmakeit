@@ -15,7 +15,7 @@ import {
 	ANIMATION_TIMING
 } from '../animationConfig.js';
 import { mascotState } from '../stores/mascotState.js';
-import { initGradientAnimation } from '../gradientAnimator.js';
+import { initGradientAnimation, cleanupAllAnimations } from '../gradientAnimator.js';
 import { pickSpecialAnimation } from '../personality.js';
 
 // Animation timers
@@ -49,10 +49,13 @@ export function initAnimations(elements, config = {}) {
 	// Start watching for special animations (easter eggs)
 	startSpecialAnimationWatch(elements.mascotSvg, seed);
 
-	// Return cleanup function
+	// Return cleanup function. CRITICAL: cancel ALL gradient RAF loops — the keyed
+	// <Mascot> remounts on every shape/accessory change, and without this the
+	// previous mount's ~6 per-theme rAF loops leak forever (the slowdown).
 	return () => {
 		stopSpecialAnimationWatch();
 		cleanupTimers(timers);
+		cleanupAllAnimations();
 	};
 }
 
@@ -73,6 +76,11 @@ export function initThemeAnimation(svgElement, theme) {
 	if (shapeElem) {
 		forceReflow(shapeElem);
 	}
+
+	// Stop ANY prior theme's loops before starting this one. There's only ever one
+	// mascot rendering one theme, so switching theme (purple→mint→…) must not leave
+	// the old theme's per-stop rAF loops running (they'd accumulate per switch).
+	cleanupAllAnimations();
 
 	// Initialize gradient animations
 	initGradientAnimation(theme, svgElement);
