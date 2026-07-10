@@ -525,6 +525,17 @@
         >
           Copy SVG
         </button>
+        <button
+          type="button"
+          class="btn btn-magic export-btn"
+          on:click={() => dispatch("hatch")}
+          disabled={!$iconState.shape}
+          title={$iconState.shape
+            ? "Get a link that IS your pet — install him as his own little app"
+            : "Pets hatch from generated shapes (pick one in step 1)"}
+        >
+          🐣 Hatch as pet app
+        </button>
       </div>
       {#if !exportSvg}
         <p class="export-hint">Finish step 1 to unlock export.</p>

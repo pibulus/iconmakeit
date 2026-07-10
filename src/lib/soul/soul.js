@@ -44,6 +44,7 @@ import {
   wipeProfile,
 } from "./userProfile.js";
 import { noteEvent, touchSeen } from "./presence.js";
+import { startWorldSense, stopWorldSense } from "./worldSense.js";
 import {
   ensureSoulTheme,
   pushColour,
@@ -350,6 +351,7 @@ export function wake() {
   if (!browser || get(alive)) return;
   memory.init();
   refreshConnection(); // probe server proxy + BYO key
+  startWorldSense(); // open his window on the real world (weather/battery/net)
 
   // snapshot the user's design so we can restore it exactly on sleep
   const s = get(iconState);
@@ -397,6 +399,7 @@ export function sleep() {
   clearInterval(tickTimer);
   clearTimeout(autoTimer);
   tickTimer = autoTimer = null;
+  stopWorldSense(); // close the window (listeners + weather timer)
   stopFx(); // tears down ambient, thinking, the RAF loop, clears the transform
   stopWatch(); // stop noticing body edits
   colour?.reset();

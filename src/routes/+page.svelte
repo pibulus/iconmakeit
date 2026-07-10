@@ -23,6 +23,8 @@
   import Footer from "$lib/components/Footer.svelte";
   import ContributorModal from "$lib/components/ContributorModal.svelte";
   import AboutModal from "$lib/components/AboutModal.svelte";
+  import HatchModal from "$lib/components/HatchModal.svelte";
+  import { encodePetConfig } from "$lib/petCodec.js";
   import {
     Mascot,
     setTheme as setEngineTheme,
@@ -114,6 +116,17 @@
   // Footer modals
   let showContributor = false;
   let showAbout = false;
+
+  // Hatch — encode the current design into a pet URL (the URL IS the pet).
+  let showHatch = false;
+  let hatchUrl = "";
+  function handleHatch() {
+    if (!$iconState.shape) return;
+    const id = encodePetConfig($iconState, $iconState.shape.base);
+    hatchUrl = `${location.origin}/pet/${id}`;
+    showHatch = true;
+    play("success");
+  }
 
   // Map a named theme to gradient stops for baking templates/recoloured icons.
   function themeStops(name) {
@@ -222,13 +235,24 @@
       return;
     }
     // Prefer a server render (traced PNG); else bake one from the contract + the
-    // current gradient (covers shape templates and recoloured icons).
+    // current gradient (covers shape templates and recoloured icons). The bake
+    // includes the worn accessories + the live-measured anchors, so the icon
+    // set downloads wearing the same hat the stage shows.
     let renderSvg = $iconState.renderSvg;
     if (!renderSvg && $iconState.contractSvg) {
       const stops = $iconState.customGradient
         ? $iconState.customGradient.split(",")
         : themeStops($iconState.theme);
-      renderSvg = contractToRender($iconState.contractSvg, stops);
+      renderSvg = contractToRender($iconState.contractSvg, stops, {
+        accessories: $iconState.accessories,
+        anchors: stageAnchors,
+        placement: {
+          accessoryScale: $iconState.accessoryScale,
+          accessoryX: $iconState.accessoryX,
+          accessoryY: $iconState.accessoryY,
+          accessoryRotate: $iconState.accessoryRotate,
+        },
+      });
     }
     const name =
       $iconState.source?.name?.replace(/\.[^.]+$/, "") ||
@@ -373,6 +397,7 @@
     <ControlPanel
       on:copy={handleCopy}
       on:download={handleDownload}
+      on:hatch={handleHatch}
       on:requireContributor={(e) => {
         const f = e.detail?.feature;
         flash(
@@ -390,6 +415,12 @@
 
 <ContributorModal open={showContributor} on:close={() => (showContributor = false)} />
 <AboutModal open={showAbout} on:close={() => (showAbout = false)} />
+<HatchModal
+  open={showHatch}
+  url={hatchUrl}
+  name={$iconState.shape?.base || ""}
+  on:close={() => (showHatch = false)}
+/>
 
 {#if toast}
   <div class="toast" role="status">{toast}</div>

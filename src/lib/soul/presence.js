@@ -11,6 +11,7 @@
 // reloads). Everything else is computed fresh each call.
 
 import { moonPhase } from "./senses.js";
+import { senseBits } from "./worldSense.js";
 
 const SEEN_KEY = "iconmakeit.soul.lastseen.v1";
 
@@ -80,11 +81,26 @@ export function presenceLine({ firstEver = false } = {}) {
   const d = new Date();
   const bits = [];
 
-  bits.push(`right now it is ${timeOfDayWord(d.getHours())}`);
+  const days = [
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+  ];
+  bits.push(
+    `right now it is ${timeOfDayWord(d.getHours())} on a ${days[d.getDay()]}`,
+  );
 
   const moon = Math.sin(moonPhase() * Math.PI); // ~1 at full, ~0 at new
   if (moon > 0.8) bits.push("the moon is full and bright tonight");
   else if (moon < 0.15) bits.push("there is no moon tonight, the sky is dark");
+
+  // the live world feeds (weather / battery / network / room) — worldSense.js.
+  // All coarse, keyless, permissionless; contributes nothing when unavailable.
+  bits.push(...senseBits());
 
   if (!firstEver) {
     const gap = gapWord(readGapMs());

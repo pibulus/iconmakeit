@@ -20,28 +20,56 @@ export function hourFrac(d = new Date()) {
   return (d.getHours() + d.getMinutes() / 60) / 24;
 }
 
-// ── [ SENSOR SEAM ] ────────────────────────────────────────────────
-// Demo "body heat": a stateless oscillation 0..1 so moods visibly move.
-// In a real deployment, feed a real signal here — Pi CPU temperature,
-// page CPU load, battery, network noise, mic level, whatever. Same shape.
-// iconmakeit ships the oscillation; PIBULUS OS can wire the real thing.
+// ── [ SENSOR SEAM ] — now wired to the REAL world ──────────────────
+// "Body heat" 0..1. When the browser offers real signals (worldSense.js:
+// battery level/charging, actual outside temperature) they drive it; the
+// original demo oscillation remains as the floor so moods always visibly
+// move even in a browser that senses nothing. On the Pi, swap in CPU temp.
+import { readWorld } from "./worldSense.js";
+
 export function readHeat() {
   const n = Date.now();
-  return clamp(
+  const wobble =
     0.5 +
-      Math.sin(n / 9000) * 0.3 +
-      Math.sin(n / 3300) * 0.12 +
-      (Math.random() - 0.5) * 0.02,
-  );
+    Math.sin(n / 9000) * 0.3 +
+    Math.sin(n / 3300) * 0.12 +
+    (Math.random() - 0.5) * 0.02;
+
+  const w = readWorld();
+  const real = [];
+  if (w.battery) {
+    // charging = warm and fed; a draining low battery = running cold
+    real.push(
+      clamp(
+        w.battery.charging ? 0.65 + w.battery.level * 0.3 : w.battery.level,
+      ),
+    );
+  }
+  if (w.weather && typeof w.weather.temp === "number") {
+    // map roughly -5°..35° → 0..1
+    real.push(clamp((w.weather.temp + 5) / 40));
+  }
+  if (!real.length) return clamp(wobble);
+  // real signals dominate; the oscillation keeps a gentle living flutter
+  const avg = real.reduce((a, b) => a + b, 0) / real.length;
+  return clamp(avg * 0.75 + wobble * 0.25);
 }
 
-// 0..1 activations for each named context feature
+// 0..1 activations for each named context feature the Hebbian memory
+// learns over. The world features (rain/sun/charging/offline) mean it can
+// learn things like "my human visits when it rains" — genuinely.
 export function senseVector() {
   const d = new Date(),
     h = d.getHours(),
     wd = d.getDay(),
     heat = readHeat();
   const mp = Math.sin(moonPhase() * Math.PI);
+  const w = readWorld();
+  const code = w.weather?.code;
+  const raining =
+    code != null &&
+    ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95);
+  const sunny = code === 0 || code === 1;
   return {
     night: h >= 22 || h < 6 ? 1 : 0,
     morning: h >= 6 && h < 12 ? 1 : 0,
@@ -52,5 +80,9 @@ export function senseVector() {
     cool: clamp((0.5 - heat) * 2),
     fullmoon: clamp((mp - 0.5) * 2),
     newmoon: clamp((0.5 - mp) * 2),
+    raining: raining ? 1 : 0,
+    sunny: sunny ? 1 : 0,
+    charging: w.battery?.charging ? 1 : 0,
+    offline: w.online === false ? 1 : 0,
   };
 }

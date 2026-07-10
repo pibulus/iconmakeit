@@ -21,9 +21,11 @@
 // the actual question (userProfile owns the slots + pending state).
 
 import { nextQuestion } from "./userProfile.js";
+import { readWorld } from "./worldSense.js";
 
 export const REGISTERS = [
   "banter",
+  "noticing",
   "profound",
   "goofy",
   "interestFact",
@@ -31,12 +33,17 @@ export const REGISTERS = [
 ];
 
 // BASE weights — banter is the default baseline; the rest are spice.
+// "noticing" (commenting on the REAL world — weather, battery, the hour) is
+// the likeability engine: a noticed thing always lands better than a random
+// thing, so it starts strong and gets boosted further when the world is
+// actually interesting (rain, low battery, midnight...).
 const BASE = {
-  banter: 44,
-  profound: 13,
-  goofy: 15,
-  interestFact: 12,
-  askUser: 16, // it genuinely wants to get to know you — reaches out fairly often
+  banter: 36,
+  noticing: 16,
+  profound: 12,
+  goofy: 10,
+  interestFact: 11,
+  askUser: 15, // it genuinely wants to get to know you — reaches out fairly often
 };
 
 // max_tokens per register. Roomy enough to land a 2-beat thought without being
@@ -48,6 +55,7 @@ const BASE = {
 // reasoning from guillotining it mid-sentence.
 const TOKENS = {
   banter: 120,
+  noticing: 140,
   profound: 150,
   goofy: 140,
   interestFact: 170,
@@ -62,6 +70,13 @@ const ADDENDA = {
     "your human, RIGHT NOW. hyper, simple, kawaii. maybe repeat a word or yell a bit if you're " +
     "thrilled. one short line, ~5-10 words, no stage directions.",
 
+  noticing:
+    "\nspeak now: pick ONE real thing from the 'right here, right now' list — the weather, the " +
+    "battery, the hour, the day, the moon, the season — and say something sweet or funny ABOUT it, " +
+    "like a little pet pressed against the window. it should feel like you REALLY just noticed it " +
+    "('it's RAINING in melbourne!!', 'the battery is so full today, we are RICH'). one short line, " +
+    "hyper and fond, no stage directions. do NOT just recite the fact — react to it.",
+
   profound:
     "\nspeak now: say one simple little-kid-WISE thing — a tiny innocent truth that's accidentally " +
     "kind of deep, the way a small excited creature might blurt it. simple words, not fancy or " +
@@ -69,9 +84,10 @@ const ADDENDA = {
     "still sweet and a bit hyper, no stage directions.",
 
   goofy:
-    "\nspeak now: pure manic NONSENSE!! a giggly non-sequitur, a silly sound, a confidently wrong " +
-    "fact about yourself, a sudden obsession. bounce off the walls. CAPS or repeated words welcome " +
-    "when hyped. no point, just gremlin joy. one short line, no stage directions.",
+    "\nspeak now: giggly gremlin SILLINESS — but tethered to something REAL you can see or feel: a " +
+    "confidently wrong theory about your own hat, a silly name for your colour, a tiny scheme " +
+    "involving the weather. CAPS or repeated words welcome when hyped. one short line, no stage " +
+    "directions. (silly about a real thing beats pure random noise.)",
 
   interestFact:
     "\nspeak now: EXCITEDLY blurt one real, obscure, left-field fact about __INTEREST__ like you " +
@@ -205,7 +221,21 @@ export function rollRegister(statSheet, accessories, mood, canAsk) {
   }
   if (name === "hungry") w.askUser += 4;
 
-  // 4. GATE askUser — drop entirely if we already know everything
+  // 4. WORLD shaping — when the real world is interesting, notice it more.
+  // (An empty world → noticing still has time/day/season to work with.)
+  const world = readWorld();
+  if (world.weather?.desc) w.noticing += 8; // real weather to react to
+  if (world.weather?.code >= 61) w.noticing += 8; // rain/snow/storm = big news
+  if (world.battery && !world.battery.charging && world.battery.level <= 0.2)
+    w.noticing += 12; // battery panic is urgent
+  if (world.battery?.charging) w.noticing += 4;
+  if (world.online === false) w.noticing += 10; // being cut off is a whole thing
+  const hourNow = new Date().getHours();
+  if (hourNow >= 23 || hourNow < 5) w.noticing += 6; // vampire hours commentary
+  // curiosity makes a noticer too
+  w.noticing += (curiosity - 0.5) * 16;
+
+  // 5. GATE askUser — drop entirely if we already know everything
   if (!canAsk) w.askUser = 0;
 
   // clamp to a floor (any register can still surprise-fire), except a gated askUser

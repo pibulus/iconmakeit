@@ -10,6 +10,21 @@ seconds — drop a drawing or pick a mascot, dress it up, export.**
 - Export: copy contract SVG, download full **icon set**, component snippet
 - Character × accessory × theme, live recolour, full SEO/OG
 
+## ✅ v2 landed (feat/soul-alive-mode)
+- **Alive mode** — the designed icon wakes up: mood/memory/voice (soul engine),
+  RimWorld trait stacking, manic-kawaii persona, reason-first protocol
+- **World senses** — worldSense.js: city (from the clock's timezone, no GPS),
+  live weather (open-meteo, keyless), battery, network, dark-mode. Feeds the
+  prompt ("right here right now"), the mood heat, and the Hebbian vector; the
+  "noticing" register makes him comment on the REAL world. Transparency
+  readout in the brain panel.
+- **🐣 Hatch as pet app** — the buttonspa hosted-PWA pattern: the pet is
+  base64-encoded INTO the url (/pet/<id>, petCodec.js), the server regenerates
+  the page + manifest + PNG icons per-request (no accounts, no DB). Install
+  from the link = your glitch pet as its own home-screen app.
+- **Solid-ink wardrobe + anchors** — hats sit on the crown of any silhouette,
+  scaled to head width; exports (icon set + pet icons) bake the accessories.
+
 ## 🎯 v2 candidates
 - **Deploy to iconmakeit.app** (Porkbun → Cloudflare → Pi)
 - **Icons** for the app itself from a default mascot

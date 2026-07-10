@@ -22,6 +22,7 @@
   } from "./soul.js";
   import { memory } from "./memory.js";
   import { senseVector } from "./senses.js";
+  import { senseReadout } from "./worldSense.js";
 
   // The fx engine (bounce + floaters) is owned by soul.js — created on wake(),
   // destroyed on sleep() — so its life isn't tied to this component's mount
@@ -153,6 +154,16 @@
       </div>
     {/if}
 
+    <!-- what he can sense — full transparency, nothing hidden. All coarse,
+         keyless, permissionless; weather is city-level from your clock's
+         timezone, never GPS. -->
+    <div class="senses">
+      <div class="senses-head">what he can sense</div>
+      {#each senseReadout() as row (row.label)}
+        <div class="lrow">{row.label}: <b>{row.value}</b></div>
+      {/each}
+    </div>
+
     <div class="field">
       <label for="soul-key">openrouter api key</label>
       <input
@@ -278,6 +289,21 @@
     margin-bottom: var(--sp-3);
     display: grid;
     gap: 0.2rem;
+  }
+
+  .senses {
+    border-top: 2px dashed var(--color-purple-soft);
+    padding-top: var(--sp-2);
+    margin-bottom: var(--sp-3);
+    display: grid;
+    gap: 0.2rem;
+  }
+  .senses-head {
+    font-size: 0.68rem;
+    font-weight: var(--fw-label);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-ink-faint);
   }
   .lrow {
     font-size: 0.76rem;

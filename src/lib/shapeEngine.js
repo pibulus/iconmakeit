@@ -33,30 +33,49 @@ const BASE = 360; // neutral half-extent (≈720 across — chunky outline bring
 //   by the per-shape slider map below.
 export const BASE_SHAPES = {
   round: {
-    kind: "super", roundness: 1.0, squish: 0.5, wonk: 0.2,
+    kind: "super",
+    roundness: 1.0,
+    squish: 0.5,
+    wonk: 0.2,
     sliders: ["roundness", "squish", "wonk"],
   },
   squarish: {
-    kind: "super", roundness: 0.15, squish: 0.5, wonk: 0.0,
+    kind: "super",
+    roundness: 0.15,
+    squish: 0.5,
+    wonk: 0.0,
     sliders: ["roundness", "squish", "wonk"],
   },
   pill: {
-    kind: "super", roundness: 1.0, squish: 0.8, wonk: 0.0,
+    kind: "super",
+    roundness: 1.0,
+    squish: 0.8,
+    wonk: 0.0,
     sliders: ["roundness", "squish", "wonk"],
   },
   blob: {
-    kind: "super", roundness: 0.9, squish: 0.5, wonk: 0.6,
+    kind: "super",
+    roundness: 0.9,
+    squish: 0.5,
+    wonk: 0.6,
     // roundness barely matters once it's a wobbly blob — expose squish + wonk.
     sliders: ["squish", "wonk"],
   },
   heart: {
-    kind: "heart", roundness: 0.5, squish: 0.5, wonk: 0.0,
+    kind: "heart",
+    roundness: 0.5,
+    squish: 0.5,
+    wonk: 0.0,
     // roundness = how deep the dip / how sharp the point; squish + wonk too.
     sliders: ["roundness", "squish", "wonk"],
     labels: { roundness: "Cuteness" },
   },
   star: {
-    kind: "star", roundness: 0.35, squish: 0.5, wonk: 0.0, points: 5,
+    kind: "star",
+    roundness: 0.35,
+    squish: 0.5,
+    wonk: 0.0,
+    points: 5,
     // roundness = spiky↔soft; points = how many; squish stretches; wonk wobbles.
     sliders: ["roundness", "points", "squish", "wonk"],
     labels: { roundness: "Spikiness" },
@@ -64,7 +83,14 @@ export const BASE_SHAPES = {
 };
 
 // Display order of the chips (6 = balanced 2×3 grid).
-export const SHAPE_ORDER = ["round", "squarish", "pill", "blob", "heart", "star"];
+export const SHAPE_ORDER = [
+  "round",
+  "squarish",
+  "pill",
+  "blob",
+  "heart",
+  "star",
+];
 
 // Map roundness 0..1 → superellipse exponent n (square→circle).
 // 0 → n≈8 (very square/squircle), 1 → n=2 (circle).
@@ -89,7 +115,10 @@ function superPoint(theta, n, a, b) {
  *   roundness 0..1, squish 0..1 (0.5 = square aspect), wonk 0..1
  * @returns {string} closed SVG path (absolute, cubic-smoothed)
  */
-export function generateShapePath(p = {}) {
+// Sample the silhouette's outline points for a param set. Shared by
+// generateShapePath (draws them) and shapeBBox (measures them — used by the
+// server pet-icon routes, which have no DOM to getBBox() against).
+function shapeSamples(p = {}) {
   const kind = p.kind ?? "super";
   const roundness = clamp01(p.roundness ?? 1);
   const squish = clamp01(p.squish ?? 0.5);
@@ -127,17 +156,40 @@ export function generateShapePath(p = {}) {
     let [x, y] = shapePoint(kind, theta, { n, a, b, roundness, points });
     if (wonk > 0) {
       // radius wobble — pseudo-random phase per lobe so it's organic, not a gear
-      const w = 1 + amp * Math.sin(lobes * theta + seed) * 0.7
-        + amp * Math.sin((lobes + 2) * theta + seed * 1.7) * 0.3;
+      const w =
+        1 +
+        amp * Math.sin(lobes * theta + seed) * 0.7 +
+        amp * Math.sin((lobes + 2) * theta + seed * 1.7) * 0.3;
       x *= w;
       y *= w;
     }
     pts.push([CX + x, CY + y]);
   }
+  return { pts, kind, roundness };
+}
+
+export function generateShapePath(p = {}) {
+  const { pts, kind, roundness } = shapeSamples(p);
   // Star tips stay crisp with lighter smoothing; everything else gets the full
   // Catmull-Rom for buttery curves. Tension scales with spikiness.
   const tension = kind === "star" ? 0.18 + roundness * 0.4 : 1;
   return smoothClosedPath(pts, tension);
+}
+
+/** Bounding box of the generated silhouette, in 1024 space — no DOM needed. */
+export function shapeBBox(p = {}) {
+  const { pts } = shapeSamples(p);
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const [x, y] of pts) {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, minY, maxX, maxY };
 }
 
 // Point at angle θ for a given shape kind. Every shape now USES its relevant
@@ -148,7 +200,11 @@ function shapePoint(kind, theta, { n, a, b, roundness, points }) {
     // wider lobes + a softer, higher bottom point (chubby); low = taller, pointier.
     const t = theta + Math.PI / 2; // re-zero so the dip is at top
     const hx = 16 * Math.pow(Math.sin(t), 3);
-    const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    const hy =
+      13 * Math.cos(t) -
+      5 * Math.cos(2 * t) -
+      2 * Math.cos(3 * t) -
+      Math.cos(4 * t);
     const widen = 1.05 + roundness * 0.28; // 1.05 → 1.33 wider lobes as cuteness ↑
     const squashY = 0.74 + roundness * 0.2; // 0.74 → 0.94 shorter as cuteness ↑
     return [(hx / 17) * a * widen, (-hy / 17) * b * squashY - b * 0.06];

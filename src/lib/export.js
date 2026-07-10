@@ -14,15 +14,24 @@
 const IS_BROWSER =
   typeof window !== "undefined" && typeof document !== "undefined";
 
+import { getAccessory } from "$lib/components/mascot/accessories.js";
+import { accessoryFitTransform } from "$lib/components/mascot/anchors.js";
+
 /**
  * Bake a gradient into a family-contract SVG to make a standalone render SVG
- * (cream bg → gradient silhouette → tinted detail → navy body → eyes). Used when
- * there's no server render — i.e. shape templates, or a traced icon whose gradient
- * was changed in the UI — so they're exportable too.
+ * (cream bg → gradient silhouette → tinted detail → navy body → eyes → worn
+ * accessories). Used when there's no server render — i.e. shape templates, or
+ * a traced icon whose gradient was changed in the UI — so they're exportable
+ * too. Accessories bake with the same two-layer transform the live Mascot
+ * uses (per-accessory anchor fit inside the user's group fine-tune), so the
+ * downloaded icon wears exactly what the stage shows.
  *
  * @param {string} contractSvg  the hidden family-contract SVG string
  * @param {string[]} stops      gradient stops, e.g. ['#a','#b@0.5','#c']
- * @param {object} opts         { ink = '#1a1730', cream = '#f4f1e4' }
+ * @param {object} opts { ink, cream,
+ *                        accessories: string[] (worn accessory names),
+ *                        anchors: autoAnchors() output or null,
+ *                        placement: {accessoryScale, accessoryX, accessoryY, accessoryRotate} }
  * @returns {string} a standalone 1024² render SVG
  */
 export function contractToRender(contractSvg, stops, opts = {}) {
@@ -57,6 +66,27 @@ export function contractToRender(contractSvg, stops, opts = {}) {
     : body.replace(/<path/, '<path fill="none"');
   const eyeL = `<path d="${dOf("mascot-eye-left-path")}" fill="${ink}"/>`;
   const eyeR = `<path d="${dOf("mascot-eye-right-path")}" fill="${ink}"/>`;
+
+  // Worn accessories — same transform stack as the live Mascot render.
+  let accLayer = "";
+  const worn = (opts.accessories || []).filter((n) => n && n !== "none");
+  if (worn.length) {
+    const inner = worn
+      .map((n) => {
+        const a = getAccessory(n);
+        if (!a.svg) return "";
+        const fit = accessoryFitTransform(opts.anchors || null, a.anchor);
+        return fit ? `<g transform="${fit}">${a.svg}</g>` : `<g>${a.svg}</g>`;
+      })
+      .join("");
+    const pl = opts.placement || {};
+    const s = pl.accessoryScale ?? 1;
+    const x = pl.accessoryX ?? 0;
+    const y = pl.accessoryY ?? 0;
+    const r = pl.accessoryRotate ?? 0;
+    accLayer = `<g transform="translate(${x} ${y}) translate(512 512) rotate(${r}) scale(${s}) translate(-512 -512)">${inner}</g>`;
+  }
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">${stopEls}</linearGradient></defs>
@@ -65,6 +95,7 @@ export function contractToRender(contractSvg, stops, opts = {}) {
   ${body}
   ${eyeL}
   ${eyeR}
+  ${accLayer}
 </svg>`;
 }
 
