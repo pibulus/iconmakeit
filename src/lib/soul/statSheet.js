@@ -55,6 +55,50 @@ export const INTERESTS = [
   "the exact moment a kettle decides to boil",
 ];
 
+// —— arbitrary TASTES — rolled once at birth, never explained ——
+// A pet is loveable because it has OPINIONS. These are deliberately
+// arbitrary: a favourite colour that isn't a colour name, a food it has
+// never eaten, a tiny irrational fear, a lucky number (d20, obviously).
+const FAV_COLOURS = [
+  "the exact pink of 6am",
+  "wet-pavement grey (it shimmers, look CLOSER)",
+  "the green traffic lights make at night",
+  "biscuit beige",
+  "the blue inside an ice cube",
+  "sunset-through-a-bus-window orange",
+  "mushroom brown (earthy!! important!!)",
+  "the purple you see when you rub your eyes",
+];
+const FAV_FOODS = [
+  "dumplings",
+  "the crispy corner piece of anything",
+  "tiny sandwiches (the tininess is the flavour)",
+  "noodles exactly one metre long",
+  "toast at the perfect moment",
+  "blue snow-cones",
+  "soup you can see your reflection in",
+  "a single perfect grape",
+];
+const SMALL_FEARS = [
+  "escalators (where do the stairs GO)",
+  "the letter Q",
+  "revolving doors",
+  "very smooth rocks",
+  "the space under beds (professional respect)",
+  "wind chimes at night",
+  "mannequins that are too casual",
+  "the number that comes after your lucky number",
+];
+
+function rollTastes() {
+  return {
+    favColour: pick(FAV_COLOURS),
+    favFood: pick(FAV_FOODS),
+    smallFear: pick(SMALL_FEARS),
+    luckyNumber: 1 + ((Math.random() * 20) | 0), // a d20 roll, like all fates
+  };
+}
+
 let _cache = null;
 
 // —— persistence (house try/catch pattern) ——
@@ -118,6 +162,7 @@ export function rollStatSheet() {
     interest,
     interests,
     leanings,
+    tastes: rollTastes(),
     rolledAt: now,
     lastDrift: now,
   };
@@ -133,9 +178,13 @@ export function loadStatSheet() {
     if (raw) {
       const o = JSON.parse(raw);
       if (o && o.leanings && o.interest) {
-        // back-compat: older sheets may lack the interests pool
+        // back-compat: older sheets may lack the interests pool / tastes
         if (!Array.isArray(o.interests) || !o.interests.length)
           o.interests = [o.interest];
+        if (!o.tastes) {
+          o.tastes = rollTastes();
+          saveStatSheet(o);
+        }
         _cache = o;
         return o;
       }
@@ -151,8 +200,14 @@ export function getStatSheet() {
   return _cache || loadStatSheet();
 }
 
-// re-shuffle = new soul. called from iconState.shuffleState().
+// re-shuffle = REINCARNATION: a new soul rolls fresh tastes and starts a new
+// life — the old one's diary and daily fascination go with it. (diary.js and
+// fascination.js are zero-dep, so no import cycles here.)
+import { wipeDiary } from "./diary.js";
+import { wipeFascination } from "./fascination.js";
 export function onShuffle() {
+  wipeDiary();
+  wipeFascination();
   return rollStatSheet();
 }
 
@@ -198,6 +253,15 @@ export function statSheetPersona(sheet = getStatSheet()) {
   lines.push(
     `you are OBSESSED with ${sheet.interest} and you blurt about it when excited!`,
   );
+  // arbitrary tastes — held with total conviction, never explained
+  const t = sheet.tastes;
+  if (t) {
+    lines.push(
+      `your favourite colour is ${t.favColour}, your favourite food is ${t.favFood}, ` +
+        `your lucky number is ${t.luckyNumber}, and you are a tiny bit scared of ${t.smallFear}. ` +
+        "these are FACTS about you. never explain them, defend them fiercely.",
+    );
+  }
   // Leanings flavour the manic cuteness — they never make it mature or snarky.
   if (L.wisdom >= 0.66)
     lines.push("you blurt accidentally-wise little-kid truths sometimes");

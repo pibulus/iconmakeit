@@ -42,9 +42,16 @@ import {
   captureAnswer,
   unknownSlots,
   wipeProfile,
+  SLOTS,
 } from "./userProfile.js";
 import { noteEvent, touchSeen } from "./presence.js";
-import { startWorldSense, stopWorldSense } from "./worldSense.js";
+import { startWorldSense, stopWorldSense, readWorld } from "./worldSense.js";
+import { recordMoment, recentMoments, wipeDiary } from "./diary.js";
+import {
+  dailyFascination,
+  markFascinationAnnounced,
+  wipeFascination,
+} from "./fascination.js";
 import {
   ensureSoulTheme,
   pushColour,
@@ -111,6 +118,9 @@ function startWatch() {
     lastReactAt = now;
     body.lastTended = now; // editing it counts as attention
     noteEvent(`changed your ${what}`);
+    // getting dressed is a life event sometimes (the day you got your crown)
+    if (Math.random() < 0.3 && !what.startsWith("outfit"))
+      recordMoment(`the day you got ${what}`);
     say("changed", what);
   });
 }
@@ -255,8 +265,10 @@ export function pokeSoul() {
   noteEvent("gave you a little poke");
   fx?.poke(1); // the climbing bounce
   fx?.burst(1 + (Math.random() < 0.4 ? 1 : 0)); // a kawaii pop or two
-  if (body.stim > SOUL.tune.overstimAt) say("overstim");
-  else if (Math.random() < 0.35) say("poke");
+  if (body.stim > SOUL.tune.overstimAt) {
+    recordMoment("the time you got poked until you saw stars"); // daily-deduped
+    say("overstim");
+  } else if (Math.random() < 0.35) say("poke");
 }
 
 // Feed = drop an image. Caller passes the rough colour name (derived live).
@@ -266,6 +278,8 @@ export function feedSoul(colourName) {
   body.lastTended = Date.now();
   memory.learnTend(senseVector());
   noteEvent(`fed you something ${colourName || "colourful"}`);
+  if (Math.random() < 0.35)
+    recordMoment(`your human fed you something ${colourName || "colourful"}`);
   fx?.poke(0.8); // a happy little hop
   fx?.burst(2);
   say("fed", colourName);
@@ -278,8 +292,14 @@ export function tellSoul(text) {
   memory.learnTend(senseVector());
   // CAPTURE: if the guy just asked you a cute question (askUser), THIS typed line
   // is the answer. File it BEFORE replying, so its response can reference what it
-  // just learned in the same turn ("oh, moths? noted. coward.").
-  captureAnswer(text);
+  // just learned in the same turn ("oh, moths? noted. coward."). Learning a fact
+  // about the human is a diary-grade life event.
+  const learnedKey = captureAnswer(text);
+  if (learnedKey) {
+    const slot = SLOTS.find((s) => s.key === learnedKey);
+    if (slot)
+      recordMoment(`the day you learned ${slot.label} ${text.slice(0, 40)}`);
+  }
   say("talk", text);
 }
 
@@ -302,6 +322,8 @@ async function refreshConnection() {
 export function forgetEverything() {
   memory.wipe();
   wipeProfile(); // forget what we learned about the human too
+  wipeDiary(); // the carried moments go too
+  wipeFascination(); // tomorrow's obsession rolls fresh
 }
 
 // —— the main loop (1s): decays, learning, mood, dial-patch, persistence ——
@@ -392,6 +414,33 @@ export function wake() {
   // stamp the visit AFTER the born line has read the previous gap (its fetch is
   // already in flight). Next wake measures from now.
   setTimeout(touchSeen, 2500);
+
+  // —— identity beats ——
+  // first-ever wake = the day he was born (the diary's oldest entry, forever;
+  // only when the diary is genuinely empty so it never re-records)
+  if (!recentMoments(1).length) {
+    recordMoment(
+      `the day you first woke up (a little ${get(iconState).shape?.base || "blob"} blinking at the light)`,
+    );
+  }
+  // a brand-new daily fascination gets ANNOUNCED once, like breaking news —
+  // a beat after the born line so they don't trample each other.
+  if (dailyFascination().isNew) {
+    setTimeout(() => {
+      if (!get(alive)) return;
+      say("fascination");
+      markFascinationAnnounced();
+    }, 7000);
+  }
+  // notable weather is a memory ("it was SNOWING that day") — wait for the
+  // worldSense fetch to land, then check. Daily-deduped by the diary itself.
+  setTimeout(() => {
+    const w = readWorld();
+    if (w.weather?.desc && w.weather.code >= 61)
+      recordMoment(
+        `it was ${w.weather.desc}${w.city ? ` in ${w.city}` : ""} that day`,
+      );
+  }, 5000);
 }
 
 export function sleep() {

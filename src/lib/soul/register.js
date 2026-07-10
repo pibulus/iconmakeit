@@ -20,8 +20,9 @@
 // room to land, banter stays tight. For askUser, soul.js asks userProfile for
 // the actual question (userProfile owns the slots + pending state).
 
-import { nextQuestion } from "./userProfile.js";
+import { nextQuestion, getFact } from "./userProfile.js";
 import { readWorld } from "./worldSense.js";
+import { dailyFascination } from "./fascination.js";
 
 export const REGISTERS = [
   "banter",
@@ -29,6 +30,7 @@ export const REGISTERS = [
   "profound",
   "goofy",
   "interestFact",
+  "horoscope",
   "askUser",
 ];
 
@@ -43,6 +45,7 @@ const BASE = {
   profound: 12,
   goofy: 10,
   interestFact: 11,
+  horoscope: 0, // gated: only fires once it KNOWS the human's star sign
   askUser: 15, // it genuinely wants to get to know you — reaches out fairly often
 };
 
@@ -59,6 +62,7 @@ const TOKENS = {
   profound: 150,
   goofy: 140,
   interestFact: 170,
+  horoscope: 160,
   askUser: 120,
 };
 
@@ -99,6 +103,13 @@ const ADDENDA = {
     "\nspeak now: ask your human ONE little question to get to know them — __ASK__ — like an " +
     "excited curious pet bouncing up to them!! eager, sweet, simple. one short line ending on the " +
     "question (a '?' is fine), no stage directions. do NOT answer it yourself.",
+
+  horoscope:
+    "\nspeak now: you are a tiny very serious astrologer. give your human (__SIGN__) their " +
+    "horoscope for RIGHT NOW — made up by you, cosmic and weirdly specific and sweet, maybe " +
+    "using the moon or the weather from your here-and-now. like 'the stars say a __SIGN__ will " +
+    "find a REALLY good snack today!!'. one or two tiny lines max, deliver it with total " +
+    "conviction, no stage directions.",
 };
 
 // accessory → register nudges. Mirrors the personalities in traits.js so the
@@ -235,24 +246,36 @@ export function rollRegister(statSheet, accessories, mood, canAsk) {
   // curiosity makes a noticer too
   w.noticing += (curiosity - 0.5) * 16;
 
-  // 5. GATE askUser — drop entirely if we already know everything
+  // 5. HOROSCOPE — unlocks once it knows the human's star sign. A tiny
+  // astrologer moment, more likely under a notable moon or a wizard hat.
+  const sign = getFact("starsign");
+  if (sign) {
+    w.horoscope = 7 + (wisdom - 0.5) * 10;
+    if (has(accessories, "wizard-hat", "monocle")) w.horoscope += 6;
+  }
+
+  // 6. GATE askUser — drop entirely if we already know everything
   if (!canAsk) w.askUser = 0;
 
-  // clamp to a floor (any register can still surprise-fire), except a gated askUser
+  // clamp to a floor (any register can still surprise-fire), except the gated ones
   for (const r of REGISTERS) {
     if (r === "askUser" && !canAsk) continue;
+    if (r === "horoscope" && !sign) continue;
     if (w[r] < 2) w[r] = 2;
   }
 
   const register = weightedPick(w);
 
-  // build the addendum (substituting interest / the chosen question)
+  // build the addendum (substituting interest / sign / the chosen question)
   let systemAddendum = ADDENDA[register];
   if (register === "interestFact") {
-    systemAddendum = systemAddendum.replaceAll(
-      "__INTEREST__",
-      pickInterest(statSheet),
-    );
+    // half the time the fact comes from TODAY'S fascination (fresh daily
+    // material), the rest from the standing soul's interest pool.
+    const topic =
+      Math.random() < 0.5 ? dailyFascination().item : pickInterest(statSheet);
+    systemAddendum = systemAddendum.replaceAll("__INTEREST__", topic);
+  } else if (register === "horoscope") {
+    systemAddendum = systemAddendum.replaceAll("__SIGN__", sign);
   } else if (register === "askUser") {
     // userProfile owns slot selection + arms the pending question.
     const q = nextQuestion();

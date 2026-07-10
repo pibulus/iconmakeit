@@ -23,6 +23,9 @@
   import { memory } from "./memory.js";
   import { senseVector } from "./senses.js";
   import { senseReadout } from "./worldSense.js";
+  import { getStatSheet } from "./statSheet.js";
+  import { dailyFascination } from "./fascination.js";
+  import { recentMoments } from "./diary.js";
 
   // The fx engine (bounce + floaters) is owned by soul.js — created on wake(),
   // destroyed on sleep() — so its life isn't tied to this component's mount
@@ -151,6 +154,31 @@
         <div class="lrow">expects you <b>{learned.exp}%</b></div>
         <div class="lrow">thinks you visit when: <b>{learned.when}</b></div>
         <div class="lrow">feels here &amp; now: <b>{learned.feel}</b></div>
+      </div>
+    {/if}
+
+    <!-- the soul card — who he IS: rolled at birth, drifts slowly. The daily
+         fascination re-rolls every morning (bootup dice energy). -->
+    {#if showBrain}
+      {@const sheet = getStatSheet()}
+      {@const fasc = dailyFascination()}
+      {@const moments = recentMoments(3)}
+      <div class="soul-card">
+        <div class="senses-head">who he is</div>
+        <div class="lrow">life obsession: <b>{sheet.interest}</b></div>
+        <div class="lrow">today's fascination 🎲: <b>{fasc.item}</b></div>
+        {#if sheet.tastes}
+          <div class="lrow">favourite colour: <b>{sheet.tastes.favColour}</b></div>
+          <div class="lrow">favourite food: <b>{sheet.tastes.favFood}</b></div>
+          <div class="lrow">scared of: <b>{sheet.tastes.smallFear}</b></div>
+          <div class="lrow">lucky number: <b>{sheet.tastes.luckyNumber}</b></div>
+        {/if}
+        {#if moments.length}
+          <div class="senses-head" style="margin-top: var(--sp-2)">moments he keeps</div>
+          {#each moments as m}
+            <div class="lrow">{m.when}: <b>{m.text}</b></div>
+          {/each}
+        {/if}
       </div>
     {/if}
 
@@ -291,7 +319,8 @@
     gap: 0.2rem;
   }
 
-  .senses {
+  .senses,
+  .soul-card {
     border-top: 2px dashed var(--color-purple-soft);
     padding-top: var(--sp-2);
     margin-bottom: var(--sp-3);

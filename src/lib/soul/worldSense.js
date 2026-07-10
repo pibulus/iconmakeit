@@ -27,6 +27,7 @@
 const WEATHER_CACHE_KEY = "iconmakeit.soul.weather.v1";
 const WEATHER_TTL_MS = 30 * 60 * 1000; // city weather ~30 min fresh
 const GEO_CACHE_KEY = "iconmakeit.soul.geo.v1"; // tz-city → coords, keyed by tz
+const OTD_CACHE_KEY = "iconmakeit.soul.onthisday.v1"; // one history fact per day
 
 // ── live state (sync-readable) ───────────────────────────────────────
 const state = {
@@ -38,6 +39,7 @@ const state = {
   saveData: false,
   darkMode: false,
   smallScreen: false,
+  onThisDay: null, // { year, text } — one real history fact for today
 };
 
 let running = false;
@@ -195,6 +197,48 @@ async function fetchWeather() {
   }
 }
 
+// ── on this day (Wikipedia REST feed — keyless, CORS, one fact/day) ───
+async function fetchOnThisDay() {
+  if (!state.online) return;
+  const d = new Date();
+  const dayKey = `${d.getMonth() + 1}-${d.getDate()}`;
+  try {
+    const cached = JSON.parse(localStorage.getItem(OTD_CACHE_KEY) || "null");
+    if (cached && cached.day === dayKey) {
+      state.onThisDay = cached.fact;
+      return;
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`,
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    // prefer short, readable events — the pet blurts, it doesn't lecture
+    const short = (data?.events || []).filter(
+      (e) => e?.text && e.text.length < 160,
+    );
+    const hit = short[(Math.random() * short.length) | 0];
+    if (!hit) return;
+    state.onThisDay = { year: hit.year, text: hit.text };
+    try {
+      localStorage.setItem(
+        OTD_CACHE_KEY,
+        JSON.stringify({ day: dayKey, fact: state.onThisDay }),
+      );
+    } catch {
+      /* ignore */
+    }
+  } catch {
+    /* no history today — fine */
+  }
+}
+
 // ── battery / network / room ──────────────────────────────────────────
 async function watchBattery() {
   if (!navigator.getBattery) return; // Safari/Firefox: no battery sense
@@ -256,6 +300,7 @@ export function startWorldSense() {
   watchRoom();
   watchBattery();
   fetchWeather();
+  fetchOnThisDay();
   weatherTimer = setInterval(fetchWeather, WEATHER_TTL_MS);
 }
 
@@ -326,6 +371,12 @@ export function senseBits() {
   if (state.smallScreen)
     bits.push("you are living on a tiny phone screen right now");
 
+  if (state.onThisDay) {
+    bits.push(
+      `a REAL fact: on this very day in ${state.onThisDay.year}, ${state.onThisDay.text} (history!! on YOUR day!!)`,
+    );
+  }
+
   return bits;
 }
 
@@ -358,6 +409,12 @@ export function senseReadout() {
   rows.push({
     label: "room",
     value: `${state.darkMode ? "dark" : "light"} mode · ${state.smallScreen ? "small" : "big"} screen`,
+  });
+  rows.push({
+    label: "history",
+    value: state.onThisDay
+      ? `today in ${state.onThisDay.year}… (via wikipedia)`
+      : "none fetched",
   });
   return rows;
 }

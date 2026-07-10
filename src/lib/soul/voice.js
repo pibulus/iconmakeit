@@ -12,6 +12,8 @@ import { SOUL } from "./soulConfig.js";
 import { statSheetPersona } from "./statSheet.js";
 import { profileSummary } from "./userProfile.js";
 import { presenceLine } from "./presence.js";
+import { fascinationLine } from "./fascination.js";
+import { diaryLine } from "./diary.js";
 
 const KEY_K = "iconmakeit.soul.openrouter.key";
 const MODEL_K = "iconmakeit.soul.openrouter.model";
@@ -74,6 +76,9 @@ function prompt(kind, payload) {
     case "changed":
       // the human just edited the icon (new hat / colour / shape) — react warmly.
       return `(your human just changed your ${payload || "appearance"}; react sweetly to how you look now)`;
+    case "fascination":
+      // first wake of a new day — announce today's fascination like breaking news.
+      return `(announce TODAY'S brand-new fascination — it's in your prompt — like breaking news!! you woke up like this and you HAVE to tell your human)`;
     case "idle":
     default:
       return `(say a short unprompted thought, to yourself)`;
@@ -182,17 +187,20 @@ function messagesFor(mood, kind, payload, look, extra = {}) {
   // The system prompt is layered, recency-weighted (last instruction wins):
   //   1. base identity
   //   2. costume persona (traits.js — pirate/monocle/big eyes) — LOUD
-  //   3. standing soul (statSheet — interest + leanings) — quiet undertone
-  //   4. live state line (mood + self-portrait summary, already folded in)
-  //   5. what we know about the human (userProfile) — call back to it
-  //   6. live presence (time of day, how long you were away, what you just did)
-  //   7. per-utterance register instruction (the dice mode this second) — LAST
+  //   3. standing soul (statSheet — interest + leanings + tastes) — undertone
+  //   4. today's fascination (the daily dice) + carried memories (diary)
+  //   5. live state line (mood + self-portrait summary, already folded in)
+  //   6. what we know about the human (userProfile) — call back to it
+  //   7. live presence (time of day, weather, battery, what you just did)
+  //   8. per-utterance register instruction (the dice mode this second) — LAST
   const profile = profileSummary();
   const presence = presenceLine({ firstEver: kind === "born" });
   const system =
     `${SOUL.systemPrompt}` +
     `${look?.persona || ""}` +
     `${statSheetPersona()}` +
+    `${fascinationLine()}` +
+    `${diaryLine()}` +
     `\nstate: ${stateLine(mood, look)}` +
     (profile ? `\n${profile}` : "") +
     presence +

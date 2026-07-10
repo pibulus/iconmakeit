@@ -43,6 +43,12 @@ const ls = {
 export const SLOTS = [
   { key: "name", phrase: "what they're called", label: "their name is" },
   {
+    key: "starsign",
+    phrase:
+      "their star sign (you take the stars VERY seriously, you're basically a tiny astrologer)",
+    label: "their star sign is",
+  },
+  {
     key: "favColour",
     phrase: "their favourite colour (you have OPINIONS on colour)",
     label: "their favourite colour is",
@@ -217,4 +223,9 @@ export function profileSummary() {
 
 export function getFacts() {
   return { ...facts };
+}
+
+/** One fact's value (or null) — e.g. getFact("starsign") gates the horoscope. */
+export function getFact(key) {
+  return facts[key]?.value ?? null;
 }
