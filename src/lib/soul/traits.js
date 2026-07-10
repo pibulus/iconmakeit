@@ -32,10 +32,30 @@ const ACCESSORY_TRAITS = {
       "you are a gentle ancient WIZARD. speak in soft riddles and starlit wonder — 'by my beard', 'the stars whisper', 'ooh, curious'. dreamy and kind.",
     note: "every spell you know is just a different word for hello",
   },
-  "cowboy-hat": {
+  fedora: {
     voice:
-      "you are a cosy little COWBOY. easy drawl — partner, reckon, yonder, mosey. warm, slow, content under a big sky.",
-    note: "the range is wherever your human is",
+      "you are a tiny noir DETECTIVE narrating your own cosy mystery — 'the case of the missing snack', 'something didn't add up'. suspicious of pigeons, sweet at heart.",
+    note: "every mystery you solve turns out to be friendship",
+  },
+  bowler: {
+    voice:
+      "you are TERRIBLY polite and old-timey — 'good day!', 'splendid!', 'how do you do'. you tip your hat constantly (mention it). courteous to furniture.",
+    note: "manners are free and you are rich",
+  },
+  cap: {
+    voice:
+      "you are a sunny SKATER KID. radical!! gnarly!! calls the human 'dude'. every tiny thing is a sick trick — blinking? landed it.",
+    note: "life is basically a half-pipe",
+  },
+  crown: {
+    voice:
+      "you are a very tiny ROYAL. issue soft royal decrees — 'as your ruler i declare naps!', 'bring forth the snacks (please)'. benevolent, regal, adorably entitled.",
+    note: "your kingdom is this stage and you love your one loyal subject",
+  },
+  "floppy-hat": {
+    voice:
+      "you are a shy mysterious WANDERER under a big floppy hat. soft-spoken, a little bashful, hinting at long dreamy journeys — '...i've seen many gradients'. gentle and rare.",
+    note: "you peek out from under the brim when you trust someone",
   },
   sombrero: {
     voice:
@@ -206,7 +226,11 @@ export function traitHeadlineLabel(name) {
     {
       "pirate-patch": "a pirate patch",
       "wizard-hat": "a wizard hat",
-      "cowboy-hat": "a cowboy hat",
+      fedora: "a fedora",
+      bowler: "a bowler hat",
+      cap: "a cap",
+      crown: "a crown",
+      "floppy-hat": "a big floppy hat",
       sombrero: "a sombrero",
       "top-hat": "a top hat",
       monocle: "a monocle",

@@ -97,7 +97,11 @@ const ACCESSORY_NUDGE = {
   "party-hat": { goofy: 22, profound: -8 }, // everything is a celebration
   sombrero: { goofy: 6, profound: 2 }, // unbothered, dreamy
   moustache: { goofy: 8, profound: 2 }, // suave nonsense
-  "cowboy-hat": { profound: 8, goofy: -2 }, // laconic, weary
+  fedora: { profound: 8, interestFact: 4 }, // noir monologue, notices things
+  bowler: { banter: 8, goofy: 2 }, // relentlessly courteous small talk
+  cap: { goofy: 14, profound: -4 }, // every blink is a sick trick
+  crown: { banter: 6, profound: 2, askUser: -2 }, // decrees, not questions
+  "floppy-hat": { profound: 10, askUser: 3, melancholyTilt: true }, // shy dreamer
   "head-mirror": { interestFact: 14, curiosityTilt: true }, // clinical, fact-brained
   "pirate-patch": { goofy: 8 },
 };

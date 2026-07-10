@@ -1,19 +1,18 @@
 <script>
   // ===================================================================
-  // SoulStage — the alive-mode overlay. Sits on top of the mascot stage.
+  // SoulStage — the alive-mode CONTROLS. Sits BELOW the mascot stage.
   // ===================================================================
   //
-  // Self-contained so +page.svelte stays nearly untouched: this owns the
-  // "bring it to life" toggle, the speech bubble, a vitals/learned readout,
-  // and the OpenRouter key field. The brain (soul.js) drives iconState, which
-  // recolours/re-behaves the SAME <Mascot> the editor already renders. The
-  // parent just forwards poke/feed events to us.
+  // Owns the "bring it to life" toggle, the talk row, and the brain panel
+  // (vitals / learned / OpenRouter key). The speech bubble lives in
+  // SoulBubble.svelte inside the stage. The page slots its own extra
+  // buttons (Surprise me) into the same control row so everything shares
+  // one line and one design language.
 
   import { onDestroy } from "svelte";
   import {
     alive,
     moodStore,
-    speechStore,
     keyConnected,
     toggleLife,
     sleep,
@@ -44,15 +43,6 @@
   $: if (showBrain && !apiKey && !model) {
     apiKey = soulSettings.getKey();
     model = soulSettings.getModel();
-  }
-
-  // —— speech bubble: show the latest line, auto-clear after a beat ——
-  let bubble = null;
-  let bubbleTimer;
-  $: if ($speechStore) {
-    bubble = $speechStore.text;
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => (bubble = null), 4200);
   }
 
   // —— learned readout (only meaningful while alive) ——
@@ -87,40 +77,34 @@
   }
 
   onDestroy(() => {
-    clearTimeout(bubbleTimer);
     sleep();
   });
 </script>
 
-<!-- speech bubble — floats above the mascot when it speaks -->
-{#if $alive && bubble}
-  {#key $speechStore?.id}
-    <div class="bubble" role="status">{bubble}</div>
-  {/key}
-{/if}
-
-<!-- the toggle + (when alive) the mood tag -->
+<!-- one control row: life toggle + the page's slotted buttons + mood/brain -->
 <div class="soul-bar">
   <button
     type="button"
-    class="life-toggle"
-    class:on={$alive}
+    class="btn btn-magic"
     on:click={toggleLife}
     aria-pressed={$alive}
   >
     {$alive ? "😴 Put to sleep" : "✨ Bring it to life"}
   </button>
 
+  <slot />
+
   {#if $alive && $moodStore}
-    <span class="mood-tag">// {$moodStore.name}</span>
     <button
       type="button"
-      class="brain-toggle"
+      class="btn btn-ghost btn-sm mood-chip"
       class:active={showBrain}
       on:click={() => (showBrain = !showBrain)}
-      aria-label="brain settings"
+      aria-pressed={showBrain}
+      aria-label="Mood and brain settings"
+      title="Peek inside his head"
     >
-      🧠
+      🧠 {$moodStore.name}
     </button>
   {/if}
 </div>
@@ -132,9 +116,12 @@
       bind:value={utterance}
       on:keydown={(e) => e.key === "Enter" && sendTalk()}
       placeholder="say something to him…"
+      aria-label="Say something to him"
       autocomplete="off"
     />
-    <button type="button" class="say-btn" on:click={sendTalk}>say</button>
+    <button type="button" class="btn btn-magic say-btn" on:click={sendTalk}>
+      say
+    </button>
   </div>
 {/if}
 
@@ -182,244 +169,147 @@
       <input id="soul-model" bind:value={model} on:change={saveModel} placeholder="anthropic/claude-sonnet-4.5" />
     </div>
 
-    <button type="button" class="wipe" on:click={wipe}>forget everything</button>
+    <button type="button" class="btn btn-ghost btn-sm wipe" on:click={wipe}>
+      forget everything
+    </button>
   </div>
 {/if}
 
 <style>
-  /* speech bubble — pastel-punk, chunky border, hard shadow */
-  .bubble {
-    position: absolute;
-    left: 50%;
-    top: 4%;
-    transform: translateX(-50%);
-    max-width: 80%;
-    padding: 0.5rem 0.9rem;
-    background: #fffaef;
-    color: #1a1410;
-    border: 3px solid #1a1410;
-    border-radius: 14px;
-    box-shadow: 3px 3px 0 rgba(26, 20, 16, 0.85);
-    font-size: 0.95rem;
-    font-weight: 600;
-    text-align: center;
-    z-index: 6;
-    animation: bubble-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
-    pointer-events: none;
-  }
-  .bubble::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: -10px;
-    transform: translateX(-50%);
-    border: 7px solid transparent;
-    border-top-color: #1a1410;
-  }
-  @keyframes bubble-pop {
-    from {
-      opacity: 0;
-      transform: translateX(-50%) scale(0.8);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(-50%) scale(1);
-    }
-  }
-
   .soul-bar {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.6rem;
-    margin-top: 0.4rem;
+    gap: var(--sp-3);
     flex-wrap: wrap;
   }
 
-  .life-toggle {
-    padding: 0.5rem 1rem;
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: #1a1410;
-    background: #fffaef;
-    border: 3px solid #1a1410;
-    border-radius: 999px;
-    box-shadow: 2px 2px 0 rgba(26, 20, 16, 0.85);
-    cursor: pointer;
-    transition:
-      transform 0.12s ease,
-      box-shadow 0.12s ease,
-      background 0.2s ease;
-  }
-  .life-toggle:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0 rgba(26, 20, 16, 0.85);
-  }
-  .life-toggle:active {
-    transform: translate(1px, 1px);
-    box-shadow: 1px 1px 0 rgba(26, 20, 16, 0.85);
-  }
-  .life-toggle.on {
-    background: #ffe9a8;
-  }
-
-  .mood-tag {
+  .mood-chip {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 0.85rem;
-    color: #6b5e52;
+    text-transform: lowercase;
     letter-spacing: 0.02em;
+  }
+  .mood-chip.active {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+    background: var(--color-purple-mist);
   }
 
   .talk {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--sp-2);
     justify-content: center;
-    margin-top: 0.5rem;
+    margin-top: var(--sp-3);
   }
   .talk input {
-    flex: 0 1 260px;
-    padding: 0.45rem 0.7rem;
-    border: 3px solid #1a1410;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    background: #fffaef;
-    color: #1a1410;
+    flex: 0 1 280px;
+    min-height: 44px;
+    padding: 0 var(--sp-4);
+    border: var(--border-chip) solid var(--color-ink);
+    border-radius: var(--radius-full);
+    font-size: var(--text-body);
+    font-weight: var(--fw-body);
+    background: var(--color-white-solid);
+    color: var(--color-ink);
+  }
+  .talk input::placeholder {
+    color: var(--color-ink-faint);
   }
   .talk input:focus {
     outline: none;
-    box-shadow: 2px 2px 0 rgba(26, 20, 16, 0.85);
+    box-shadow: 0 0 0 3px rgba(124, 92, 219, 0.28);
   }
   .say-btn {
-    padding: 0.45rem 0.9rem;
-    font-weight: 700;
-    color: #1a1410;
-    background: #ffe9a8;
-    border: 3px solid #1a1410;
-    border-radius: 999px;
-    box-shadow: 2px 2px 0 rgba(26, 20, 16, 0.85);
-    cursor: pointer;
-  }
-  .say-btn:active {
-    transform: translate(1px, 1px);
-    box-shadow: 1px 1px 0 rgba(26, 20, 16, 0.85);
-  }
-
-  .brain-toggle {
-    padding: 0.3rem 0.5rem;
-    font-size: 1rem;
-    line-height: 1;
-    background: transparent;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    cursor: pointer;
-    opacity: 0.6;
-    transition: opacity 0.15s ease;
-  }
-  .brain-toggle:hover,
-  .brain-toggle.active {
-    opacity: 1;
-    border-color: #1a1410;
+    padding: 0 var(--sp-4);
   }
 
   .brain-panel {
-    margin: 0.6rem auto 0;
-    max-width: 320px;
-    padding: 0.75rem 0.9rem;
-    background: #fffaef;
-    border: 3px solid #1a1410;
-    border-radius: 14px;
-    box-shadow: 3px 3px 0 rgba(26, 20, 16, 0.85);
+    margin: var(--sp-3) auto 0;
+    max-width: 340px;
+    padding: var(--sp-3) var(--sp-4);
+    background: var(--color-white-solid);
+    border: var(--border-chip) solid var(--color-ink);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 3px 0 0 var(--color-ink);
     font-size: 0.82rem;
-    color: #1a1410;
+    color: var(--color-ink);
+    text-align: left;
   }
 
   .key-state {
     font-family: ui-monospace, monospace;
     font-size: 0.78rem;
-    margin-bottom: 0.5rem;
-    color: #6b5e52;
+    margin-bottom: var(--sp-2);
+    color: var(--color-ink-muted);
   }
 
   .vitals {
     display: grid;
-    gap: 0.25rem;
-    margin-bottom: 0.6rem;
+    gap: var(--sp-1);
+    margin-bottom: var(--sp-3);
   }
   .vrow {
     display: grid;
     grid-template-columns: 4.2rem 1fr;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--sp-2);
   }
   .vlbl {
     font-size: 0.75rem;
-    color: #6b5e52;
+    color: var(--color-ink-muted);
   }
   .vmeter {
     height: 7px;
-    background: rgba(26, 20, 16, 0.12);
-    border-radius: 999px;
+    background: var(--color-purple-soft);
+    border-radius: var(--radius-full);
     overflow: hidden;
   }
   .vmeter i {
     display: block;
     height: 100%;
-    background: var(--accent, #c98bff);
-    border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-purple), var(--color-pink));
+    border-radius: var(--radius-full);
     transition: width 0.6s ease;
   }
 
   .learned {
-    border-top: 2px dashed rgba(26, 20, 16, 0.2);
-    padding-top: 0.5rem;
-    margin-bottom: 0.6rem;
+    border-top: 2px dashed var(--color-purple-soft);
+    padding-top: var(--sp-2);
+    margin-bottom: var(--sp-3);
     display: grid;
     gap: 0.2rem;
   }
   .lrow {
     font-size: 0.76rem;
-    color: #4a4038;
+    color: var(--color-ink-muted);
   }
   .lrow b {
-    color: #1a1410;
+    color: var(--color-ink);
   }
 
   .field {
     display: grid;
     gap: 0.2rem;
-    margin-bottom: 0.45rem;
+    margin-bottom: var(--sp-2);
   }
   .field label {
     font-size: 0.72rem;
-    color: #6b5e52;
+    color: var(--color-ink-muted);
   }
   .field input {
-    padding: 0.35rem 0.5rem;
-    border: 2px solid #1a1410;
-    border-radius: 8px;
+    padding: var(--sp-1) var(--sp-2);
+    border: 2px solid var(--color-ink-ghost);
+    border-radius: var(--radius-sm);
     font-size: 0.8rem;
-    background: #fff;
-    color: #1a1410;
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+  .field input:focus {
+    outline: none;
+    border-color: var(--color-purple);
   }
 
   .wipe {
-    margin-top: 0.2rem;
-    padding: 0.35rem 0.6rem;
-    font-size: 0.72rem;
-    color: #6b5e52;
-    background: transparent;
-    border: 2px solid rgba(26, 20, 16, 0.3);
-    border-radius: 8px;
-    cursor: pointer;
-  }
-  .wipe:hover {
-    color: #1a1410;
-    border-color: #1a1410;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .bubble {
-      animation: none;
-    }
+    margin-top: var(--sp-1);
   }
 </style>

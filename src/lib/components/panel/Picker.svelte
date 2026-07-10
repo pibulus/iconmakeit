@@ -1,17 +1,21 @@
 <script>
-  // Reusable labelled chip-row picker — pastel rounded chips, "on" state highlighted.
-  // Used for character / hat / gradient. Emits on:change with the picked value.
+  // Reusable labelled picker — pastel chips, "on" state highlighted.
+  // Used for shapes / accessories / gradients. Emits on:change with the value.
   //
   //   <Picker label="Character" {options} {value} on:change={(e) => character = e.detail} />
   //
-  // `options` can be a string[] OR an array of { value, label } so callers can
-  // show pretty labels while keeping machine values.
+  // `options` can be a string[] OR an array of { value, label, icon?, swatch? }:
+  //   icon   — raw SVG markup rendered inside the chip (silhouettes, hats).
+  //            Any option with an icon renders as a TILE (art above label).
+  //   swatch — CSS background (e.g. a linear-gradient) rendered as a dot.
+  // Plain options render as text pills. Tiles keep a light fill when selected
+  // so the artwork stays readable.
   import { createEventDispatcher } from "svelte";
 
   export let label = "";
-  export let options = []; // string[] | { value, label }[]
+  export let options = []; // string[] | { value, label, icon?, swatch? }[]
   export let value = null; // single mode: the selected value; multi mode: array
-  export let columns = 0; // 0 = wrap freely; >0 = fixed grid columns
+  export let columns = 0; // 0 = centered wrap; >0 = fixed grid columns
   export let multi = false; // true = toggle multiple chips on/off (value is array)
 
   const dispatch = createEventDispatcher();
@@ -22,10 +26,11 @@
   // Normalize to { value, label } and prettify dash/underscore names.
   $: items = options.map((o) =>
     typeof o === "object" && o !== null
-      ? { value: o.value, label: o.label ?? prettify(o.value) }
+      ? { ...o, label: o.label ?? prettify(o.value) }
       : { value: o, label: prettify(o) },
   );
 
+  $: hasTiles = items.some((i) => i.icon);
   $: selected = multi ? new Set(Array.isArray(value) ? value : []) : null;
 
   function prettify(s) {
@@ -56,6 +61,7 @@
   <div
     class="chips"
     class:grid={columns > 0}
+    class:tiles={hasTiles}
     style={columns > 0 ? `--cols:${columns}` : ""}
     role="group"
     aria-labelledby={label ? uid : undefined}
@@ -64,11 +70,18 @@
       <button
         type="button"
         class="chip"
+        class:tile={item.icon}
         class:on={isOn(item.value)}
         aria-pressed={isOn(item.value)}
         on:click={() => pick(item.value)}
       >
-        {item.label}
+        {#if item.icon}
+          <span class="chip-art" aria-hidden="true">{@html item.icon}</span>
+        {/if}
+        {#if item.swatch}
+          <span class="chip-dot" style="background:{item.swatch}" aria-hidden="true"></span>
+        {/if}
+        <span class="chip-label">{item.label}</span>
       </button>
     {/each}
   </div>
@@ -90,6 +103,7 @@
   .chips {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;    /* partial rows self-balance — no orphan gap */
     gap: var(--sp-2);           /* 8px — clean grid-aligned gaps */
   }
   .chips.grid {
@@ -100,6 +114,10 @@
 
   /* The chip: neo-toybrut pill — chunky border, soft fill, raised selected */
   .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
     border-radius: var(--radius-full);
     border: var(--border-chip) solid rgba(147, 51, 234, 0.2);
     background: rgba(255, 255, 255, 0.72);
@@ -159,6 +177,58 @@
   .chip.on:active {
     transform: scale(0.95) translateY(1px);
     box-shadow: 0 1px 0 0 rgba(147, 51, 234, 0.3);
+  }
+
+  /* ── Tiles: artwork above a small label (shapes / accessories) ── */
+  .chip.tile {
+    flex-direction: column;
+    gap: var(--sp-1);
+    min-height: 0;
+    padding: var(--sp-2) var(--sp-2) var(--sp-1);
+    border-radius: var(--radius-lg);
+    flex: 0 0 auto;
+  }
+  .chips.grid .chip.tile {
+    width: 100%;
+  }
+  .chip-art {
+    display: block;
+    width: 44px;
+    height: 44px;
+    color: var(--color-ink);      /* silhouettes use currentColor */
+    pointer-events: none;
+  }
+  .chip-art :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .chip.tile .chip-label {
+    font-size: 0.68rem;
+    font-weight: var(--fw-label);
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+  }
+  /* Selected tile: keep the art readable — light fill, strong border */
+  .chip.tile.on {
+    background: var(--color-purple-mist);
+    border-color: var(--color-purple);
+    color: var(--color-purple-deep);
+    box-shadow: var(--shadow-chip-on);
+  }
+  .chip.tile.on .chip-art {
+    color: var(--color-purple-deep);
+  }
+
+  /* ── Gradient swatch dot ── */
+  .chip-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid rgba(43, 36, 64, 0.35);
+    flex-shrink: 0;
+    pointer-events: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

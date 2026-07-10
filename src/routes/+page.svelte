@@ -15,7 +15,7 @@
   // so we register the contract as a blob URL under a synthetic character name and
   // point the stage at it. Revoked on swap / unmount.
 
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { browser } from "$app/environment";
 
   import ControlPanel from "$lib/components/panel/ControlPanel.svelte";
@@ -27,11 +27,13 @@
     Mascot,
     setTheme as setEngineTheme,
     CHARACTERS,
+    autoAnchors,
   } from "$lib/components/mascot";
   import { iconState, shuffleState } from "$lib/iconState";
   import { isSupporter } from "$lib/supporterService.js";
   import { play } from "$lib/soundService.js";
   import SoulStage from "$lib/soul/SoulStage.svelte";
+  import SoulBubble from "$lib/soul/SoulBubble.svelte";
   import { alive, pokeSoul, feedSoul } from "$lib/soul/soul.js";
 
   function handleShuffle() {
@@ -155,6 +157,34 @@
   // while its same-document <use href="#mascot-*"> re-resolves against fresh defs.
   $: stageKey = stageCharacter;
 
+  // --- accessory anchors: measure the REAL silhouette ------------------------
+  // The injected contract defs are live DOM — getBBox() gives the exact bounds
+  // of the current shape (any wonk/squish/trace), and autoAnchors() turns that
+  // into crown/chin positions + a head-width scale. The Mascot fits each
+  // accessory to these, so hats sit ON the head of any silhouette.
+  let defsEl;
+  let stageAnchors = null;
+  $: if (browser && defsEl && contractSvg) measureAnchors(contractSvg);
+  $: if (browser && !contractSvg) stageAnchors = null; // roster art → engine defaults
+  async function measureAnchors(sig) {
+    await tick(); // let the {#key}'d defs svg re-render first
+    try {
+      const bg = defsEl?.querySelector("#mascot-background");
+      const bb = bg?.getBBox();
+      stageAnchors =
+        bb && bb.width
+          ? autoAnchors({
+              minX: bb.x,
+              minY: bb.y,
+              maxX: bb.x + bb.width,
+              maxY: bb.y + bb.height,
+            })
+          : null;
+    } catch {
+      stageAnchors = null;
+    }
+  }
+
   // Keep the live mascot engine's theme in sync with the store.
   $: if (browser && engineTheme) setEngineTheme(engineTheme);
 
@@ -202,7 +232,7 @@
     }
     const name =
       $iconState.source?.name?.replace(/\.[^.]+$/, "") ||
-      $iconState.template ||
+      $iconState.shape?.base ||
       $iconState.character ||
       "mascot";
     if (!renderSvg) return flash("Pick a shape or drop a PNG first.");
@@ -253,7 +283,13 @@
      <use href="#mascot-*"> resolves against these same-document, no blob URLs. -->
 {#if contractInner}
   {#key contractSvg}
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">{@html contractInner}</svg>
+    <svg
+      bind:this={defsEl}
+      width="0"
+      height="0"
+      style="position:absolute"
+      aria-hidden="true">{@html contractInner}</svg
+    >
   {/key}
 {/if}
 
@@ -283,6 +319,7 @@
               bind:this={mascot}
               character={stageCharacter}
               accessory={accessories}
+              anchors={stageAnchors}
               {accessoryScale}
               accessoryX={$iconState.accessoryX}
               accessoryY={$iconState.accessoryY}
@@ -301,14 +338,19 @@
       <!-- floater layer: words/kaomoji drift in a ring around the body -->
       <div class="flayer" aria-hidden="true"></div>
 
-      <!-- alive-mode overlay: lives inside the stage so the speech bubble can
-           position over the mascot. Renders nothing visible until toggled on. -->
-      <SoulStage />
+      <!-- speech bubble only — anchored over the mascot -->
+      <SoulBubble />
     </div>
 
-    <button type="button" class="shuffle-btn" on:click={handleShuffle}>
-      🎲 Surprise me
-    </button>
+    <!-- control strip: life toggle + surprise share one row & one language;
+         the talk row / brain panel appear below it while alive -->
+    <div class="stage-controls">
+      <SoulStage>
+        <button type="button" class="btn" on:click={handleShuffle}>
+          🎲 Surprise me
+        </button>
+      </SoulStage>
+    </div>
 
     <p class="hint">
       {#if $alive}
@@ -560,41 +602,15 @@
     margin-top: var(--sp-3, 12px);
   }
 
-  .shuffle-btn {
-    margin-top: var(--sp-3, 12px);
-    min-height: 44px;
-    padding: 0 var(--sp-5, 24px);
-    border-radius: var(--radius-full, 999px);
-    border: var(--border-chip, 2px) solid var(--color-purple, #7c5cdb);
-    background: var(--color-white-glass, rgba(255, 255, 255, 0.62));
-    color: var(--color-purple-deep, #5b3fb0);
-    font-size: 0.92rem;
-    font-weight: 800;
-    cursor: pointer;
-    transition:
-      transform 160ms var(--ease-bounce, cubic-bezier(0.34, 1.56, 0.64, 1)),
-      background 140ms ease,
-      box-shadow 160ms ease;
+  /* ── Control strip below the stage (life toggle + surprise + talk) ── */
+  .stage-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;              /* rows manage their own rhythm */
+    width: min(400px, 58vw);
   }
-  .shuffle-btn:hover {
-    transform: translateY(-2px) scale(1.04);
-    background: #fff;
-    box-shadow: 0 6px 16px rgba(124, 92, 219, 0.18);
-  }
-  .shuffle-btn:active {
-    transform: scale(0.96);
-    transition: transform 70ms ease;
-  }
-  .shuffle-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--color-purple-soft, rgba(124, 92, 219, 0.35));
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .shuffle-btn:hover,
-    .shuffle-btn:active {
-      transform: none;
-    }
-  }
+
   @keyframes fadein-up {
     from { opacity: 0; transform: translateY(4px); }
     to   { opacity: 1; transform: translateY(0);   }

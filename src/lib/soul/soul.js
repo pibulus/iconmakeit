@@ -230,10 +230,10 @@ async function say(kind, payload) {
     const line = await speak(kind, mood, payload, lookContext(), extra);
     fx?.stopThinking();
     if (line) {
+      // The BUBBLE is the one speech channel. Floaters stay kaomoji/emote-only —
+      // duplicating the line as a drifting floater read as visual noise (the
+      // same sentence rendered twice, once warped over his face).
       speechStore.set({ text: line, id: ++speechSeq });
-      // float it around the body too, glitchpet-style, with a chance of a
-      // paired emote (so it reads as "the creature speaking", not a chat log).
-      fx?.float(line, "speech");
       if (Math.random() < 0.55) fx?.burst(1);
     }
   } finally {

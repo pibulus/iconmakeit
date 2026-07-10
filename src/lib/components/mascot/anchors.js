@@ -54,24 +54,40 @@ export const CHARACTER_ANCHORS = {
   },
 };
 
+// Reference head width (the ghost silhouette) — accessories scale relative to
+// this so a squished pill gets a proportional hat, not a ghost-sized one.
+export const REFERENCE_HEAD_WIDTH = 705;
+
 /**
  * Auto-derive sane anchors from a silhouette bounding box. Used when a character
  * has no explicit entry — gets accessories into the right ballpark for free.
+ *
+ * faceCenter stays CANONICAL (the eyes are a franchise constant — both the
+ * shape engine and the trace machine paste the same eye paths), so eye-aligned
+ * accessories (patch, monocle) must not drift with the silhouette.
+ *
+ * Also returns `scale`: the head-width ratio vs the reference, clamped so
+ * accessories never shrink/grow absurdly.
  * @param {{minX:number,minY:number,maxX:number,maxY:number}} bbox
  */
 export function autoAnchors(bbox) {
   const cx = (bbox.minX + bbox.maxX) / 2;
+  const w = bbox.maxX - bbox.minX;
   const h = bbox.maxY - bbox.minY;
   return {
-    headTop: [cx, bbox.minY + h * 0.02],
-    faceCenter: [cx, bbox.minY + h * 0.42],
-    chin: [cx, bbox.minY + h * 0.66],
+    headTop: [cx, bbox.minY],
+    faceCenter: REFERENCE_ANCHORS.faceCenter,
+    chin: [cx, bbox.minY + h * 0.72],
+    scale: Math.min(1.3, Math.max(0.6, w / REFERENCE_HEAD_WIDTH)),
   };
 }
 
 /** Resolve a character's anchors (explicit entry, else reference fallback). */
 export function getAnchors(character, bbox) {
-  return CHARACTER_ANCHORS[character] || (bbox ? autoAnchors(bbox) : REFERENCE_ANCHORS);
+  return (
+    CHARACTER_ANCHORS[character] ||
+    (bbox ? autoAnchors(bbox) : REFERENCE_ANCHORS)
+  );
 }
 
 /**
@@ -87,4 +103,23 @@ export function accessoryTransform(character, anchorKind = "headTop", bbox) {
   const dx = Math.round(a[0] - ref[0]);
   const dy = Math.round(a[1] - ref[1]);
   return dx || dy ? `translate(${dx} ${dy})` : "";
+}
+
+/**
+ * Full per-accessory fit: move the accessory's reference anchor point onto the
+ * target anchor AND scale it about that point by the head-width ratio.
+ * `anchors` is the resolved anchor set (autoAnchors output or a
+ * CHARACTER_ANCHORS entry); falls back to identity when absent.
+ *
+ *   <g transform={accessoryFitTransform(anchors, 'headTop')}> …hat… </g>
+ */
+export function accessoryFitTransform(anchors, anchorKind = "headTop") {
+  const ref = REFERENCE_ANCHORS[anchorKind] || REFERENCE_ANCHORS.headTop;
+  const a = (anchors && anchors[anchorKind]) || ref;
+  const s = (anchors && anchors.scale) || 1;
+  const [ax, ay] = a;
+  const [rx, ry] = ref;
+  if (s === 1 && ax === rx && ay === ry) return "";
+  // translate anchor→target, scaling the artwork about its reference anchor
+  return `translate(${Math.round(ax - rx * s)} ${Math.round(ay - ry * s)}) scale(${s.toFixed(4)})`;
 }

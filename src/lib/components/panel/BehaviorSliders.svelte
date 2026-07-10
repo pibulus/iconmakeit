@@ -67,7 +67,7 @@
 <div class="sliders">
   <div class="head">
     <span class="section-label">Behavior</span>
-    <button type="button" class="reset" on:click={resetAll}>reset</button>
+    <button type="button" class="btn btn-ghost btn-sm" on:click={resetAll}>reset</button>
   </div>
 
   <!-- Sliders -->
@@ -77,10 +77,12 @@
         <span class="row-label">{s.label}</span>
         <input
           type="range"
+          class="ds-range"
           min={MIN}
           max={MAX}
           step={STEP}
           value={toDisplay(s.key, s.invert)}
+          aria-valuetext={`${Math.round(((toDisplay(s.key, s.invert) - MIN) / (MAX - MIN)) * 100)}%`}
           on:input={(e) => setSlider(s.key, s.invert, e.currentTarget.value)}
           aria-label={s.label}
         />
@@ -108,42 +110,6 @@
     color: var(--color-ink-faint);
   }
 
-  /* Reset — readable, 44px touch target, spring hover */
-  .reset {
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--color-ink-ghost);
-    background: transparent;
-    border: var(--border-chip) solid transparent;
-    cursor: pointer;
-    min-height: 36px;
-    min-width: 44px;
-    padding: 0 var(--sp-3);
-    border-radius: var(--radius-full);
-    display: inline-flex;
-    align-items: center;
-    transition:
-      color 140ms ease,
-      background 140ms ease,
-      border-color 140ms ease,
-      transform 160ms var(--ease-bounce);
-  }
-  .reset:hover {
-    color: var(--color-purple);
-    background: var(--color-purple-mist);
-    border-color: rgba(147, 51, 234, 0.2);
-    transform: scale(1.06);
-  }
-  .reset:active {
-    transform: scale(0.94);
-    transition: transform 70ms var(--ease-spring);
-  }
-  .reset:focus-visible {
-    box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.32);
-  }
-
   /* Slider rows */
   .rows {
     display: flex;
@@ -163,58 +129,5 @@
     line-height: 1.3;
   }
 
-  /* Range slider: pastel track + juicy thumb */
-  input[type="range"] {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 8px;
-    border-radius: var(--radius-full);
-    background: var(--color-slider-track);
-    border: var(--border-chip) solid rgba(147, 51, 234, 0.2);
-    cursor: pointer;
-    margin-top: var(--sp-1);
-    transition: border-color var(--t-base);
-  }
-  input[type="range"]:hover {
-    border-color: rgba(147, 51, 234, 0.38);
-  }
-  /* Webkit thumb */
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: var(--color-purple);
-    border: 3px solid var(--color-white);
-    /* Juicy multi-layer thumb shadow */
-    box-shadow:
-      0 2px 0 0 rgba(109, 23, 180, 0.4),
-      0 3px 8px rgba(147, 51, 234, 0.35);
-    cursor: pointer;
-    transition: transform var(--t-fast), box-shadow var(--t-base);
-  }
-  input[type="range"]::-webkit-slider-thumb:hover {
-    transform: scale(1.15);
-    box-shadow:
-      0 3px 0 0 rgba(109, 23, 180, 0.42),
-      0 5px 14px rgba(147, 51, 234, 0.4);
-  }
-  /* Firefox thumb */
-  input[type="range"]::-moz-range-thumb {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: var(--color-purple);
-    border: 3px solid var(--color-white);
-    box-shadow:
-      0 2px 0 0 rgba(109, 23, 180, 0.4),
-      0 3px 8px rgba(147, 51, 234, 0.35);
-    cursor: pointer;
-  }
-  input[type="range"]:focus-visible {
-    border-color: var(--color-purple);
-    box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.28);
-  }
+  /* range styling lives in app.css (.ds-range) — one slider language app-wide */
 </style>

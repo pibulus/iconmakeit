@@ -2,8 +2,8 @@
  * 🪶 WEIGHTLESS
  * The Gold Standard of Procedural Audio for Web Interfaces.
  * 0kb assets. 100% Soul.
- * 
- * Modular, independent, and organic. 
+ *
+ * Modular, independent, and organic.
  */
 
 const MASTER_LEVEL = 0.65;
@@ -66,8 +66,20 @@ export const WEIGHTLESS_CUES = {
     variants: [
       [
         { frequency: 523.25, duration: 0.07, gain: 0.03, voice: "tap" },
-        { frequency: 659.25, offset: 0.06, duration: 0.08, gain: 0.025, voice: "bloom" },
-        { frequency: 783.99, offset: 0.12, duration: 0.14, gain: 0.02, voice: "sparkle" },
+        {
+          frequency: 659.25,
+          offset: 0.06,
+          duration: 0.08,
+          gain: 0.025,
+          voice: "bloom",
+        },
+        {
+          frequency: 783.99,
+          offset: 0.12,
+          duration: 0.14,
+          gain: 0.02,
+          voice: "sparkle",
+        },
       ],
     ],
   },
@@ -76,7 +88,13 @@ export const WEIGHTLESS_CUES = {
     variants: [
       [
         { frequency: 220, duration: 0.12, gain: 0.03, voice: "warn" },
-        { frequency: 180, offset: 0.08, duration: 0.15, gain: 0.025, voice: "warn" },
+        {
+          frequency: 180,
+          offset: 0.08,
+          duration: 0.15,
+          gain: 0.025,
+          voice: "warn",
+        },
       ],
     ],
   },
@@ -92,7 +110,8 @@ export class Weightless {
     this.cues = { ...WEIGHTLESS_CUES, ...options.cues };
     this.voices = { ...WEIGHTLESS_VOICES, ...options.voices };
     this.scale = options.scale || [
-      392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51,
+      392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66,
+      1318.51,
     ];
     this.lastPlayed = new Map();
 
@@ -122,7 +141,11 @@ export class Weightless {
 
   ensureMasterChain(context) {
     if (this.masterGain && this.context === context) {
-      this.masterGain.gain.setTargetAtTime(MASTER_LEVEL * this.volume, context.currentTime, 0.01);
+      this.masterGain.gain.setTargetAtTime(
+        MASTER_LEVEL * this.volume,
+        context.currentTime,
+        0.01,
+      );
       return this.masterGain;
     }
 
@@ -150,7 +173,7 @@ export class Weightless {
 
   play(cueName, options = {}) {
     if (!this.enabled) return false;
-    
+
     const cue = this.cues[cueName] || this.cues.select;
     const now = Date.now();
     const lastTime = this.lastPlayed.get(cueName) || 0;
@@ -170,25 +193,39 @@ export class Weightless {
 
     const masterNode = this.ensureMasterChain(context);
     const variants = cue.variants || [];
-    const variant = variants[Math.floor(Math.random() * variants.length)] || variants[0];
+    const variant =
+      variants[Math.floor(Math.random() * variants.length)] || variants[0];
     if (!variant) return;
 
-    variant.forEach((note) => this.scheduleTone(context, cue, note, masterNode, options));
+    variant.forEach((note) =>
+      this.scheduleTone(context, cue, note, masterNode, options),
+    );
   }
 
   scheduleTone(context, cue, note, masterNode, options = {}) {
     const voice = this.voices[note.voice] || this.voices.tap;
-    const delay = (note.offset || 0) + (options.delay || 0) + this.randomBetween(-0.005, 0.005);
-    const startAt = context.currentTime + delay;
+    const delay =
+      (note.offset || 0) +
+      (options.delay || 0) +
+      this.randomBetween(-0.005, 0.005);
+    // The humanization jitter can push delay negative on the first note —
+    // AudioParam times must be non-negative, so never schedule in the past.
+    const startAt = Math.max(context.currentTime, context.currentTime + delay);
     const duration = note.duration || 0.05;
-    
-    const detuneRatio = centsToRatio(this.randomBetween(-(cue.detuneCents || 0), (cue.detuneCents || 0)));
-    const frequency = (options.frequency || note.frequency || 440) * detuneRatio;
-    const gainValue = (options.gain || note.gain || 0.02) * this.randomBetween(0.9, 1.1);
+
+    const detuneRatio = centsToRatio(
+      this.randomBetween(-(cue.detuneCents || 0), cue.detuneCents || 0),
+    );
+    const frequency =
+      (options.frequency || note.frequency || 440) * detuneRatio;
+    const gainValue =
+      (options.gain || note.gain || 0.02) * this.randomBetween(0.9, 1.1);
 
     const noteGain = context.createGain();
-    const panner = context.createStereoPanner ? context.createStereoPanner() : null;
-    
+    const panner = context.createStereoPanner
+      ? context.createStereoPanner()
+      : null;
+
     let lastNode = noteGain;
 
     if (voice.lowpass) {
@@ -209,39 +246,53 @@ export class Weightless {
     lastNode.connect(masterNode);
 
     noteGain.gain.setValueAtTime(MIN_GAIN, startAt);
-    noteGain.gain.exponentialRampToValueAtTime(gainValue, startAt + (voice.attack || 0.005));
+    noteGain.gain.exponentialRampToValueAtTime(
+      gainValue,
+      startAt + (voice.attack || 0.005),
+    );
     noteGain.gain.exponentialRampToValueAtTime(MIN_GAIN, startAt + duration);
 
-    const partials = [{ ratio: 1, gain: 1, type: voice.type }, ...(voice.partials || [])];
+    const partials = [
+      { ratio: 1, gain: 1, type: voice.type },
+      ...(voice.partials || []),
+    ];
 
     partials.forEach((partial) => {
       const osc = context.createOscillator();
       const pGain = context.createGain();
-      
+
       osc.type = partial.type || "sine";
       osc.frequency.setValueAtTime(frequency * (partial.ratio || 1), startAt);
-      
+
       if (voice.bendCents) {
-        osc.frequency.exponentialRampToValueAtTime(frequency * centsToRatio(voice.bendCents), startAt + duration);
+        osc.frequency.exponentialRampToValueAtTime(
+          frequency * centsToRatio(voice.bendCents),
+          startAt + duration,
+        );
       }
 
       pGain.gain.value = partial.gain || 1;
       osc.connect(pGain);
       pGain.connect(noteGain);
-      
+
       osc.start(startAt);
       osc.stop(startAt + duration + 0.1);
-      
+
       osc.onended = () => {
         osc.disconnect();
         pGain.disconnect();
       };
     });
 
-    setTimeout(() => {
-      noteGain.disconnect();
-      try { lastNode.disconnect(); } catch(e) {}
-    }, (delay + duration + 0.2) * 1000);
+    setTimeout(
+      () => {
+        noteGain.disconnect();
+        try {
+          lastNode.disconnect();
+        } catch (e) {}
+      },
+      (delay + duration + 0.2) * 1000,
+    );
   }
 
   getSparkleNote(offset = 0) {
@@ -255,10 +306,14 @@ export class Weightless {
   async sequence(notes, interval = 0.15) {
     const context = await this.getContext();
     if (!context) return;
-    
+
     notes.forEach((note, i) => {
-      const freq = typeof note === 'number' ? note : note.frequency;
-      this.play('select', { frequency: freq, delay: i * interval, force: true });
+      const freq = typeof note === "number" ? note : note.frequency;
+      this.play("select", {
+        frequency: freq,
+        delay: i * interval,
+        force: true,
+      });
     });
   }
 
@@ -272,7 +327,11 @@ export class Weightless {
   setVolume(v) {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.masterGain && this.context) {
-      this.masterGain.gain.setTargetAtTime(MASTER_LEVEL * this.volume, this.context.currentTime, 0.01);
+      this.masterGain.gain.setTargetAtTime(
+        MASTER_LEVEL * this.volume,
+        this.context.currentTime,
+        0.01,
+      );
     }
   }
 

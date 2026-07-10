@@ -317,19 +317,34 @@ mascot/
 ### Accessories — placement model
 
 Accessories are authored in absolute 1024 coordinates against the ghost
-(the reference character). They render in a `<g>` that receives the
-accessory placement transform from `iconState`:
+(the reference character), in SOLID INK matching the body outline (the
+style contract at the top of `accessories.js`). Each entry declares an
+`anchor` kind: `headTop` (hats), `faceCenter` (eye-aligned: patch,
+monocle) or `chin` (moustache, fangs, pipe).
+
+Two transform layers stack in `Mascot.svelte`:
 
 ```
-accessoryTransform(character, anchorKind)  [anchors.js]
-  + translate(accessoryX, accessoryY)       [iconState nudge]
-  + scale(accessoryScale)                   [iconState size]
-  + rotate(accessoryRotate)                 [iconState rotation]
+OUTER <g>  — the user's fine-tune, moves ALL accessories as a group:
+  translate(accessoryX, accessoryY) rotate(accessoryRotate) scale(accessoryScale)
+
+INNER <g> per accessory — the auto-fit:
+  accessoryFitTransform(anchors, accessory.anchor)   [anchors.js]
+  = move the reference anchor onto the silhouette's anchor
+    + scale by head-width ratio (clamped 0.6–1.3)
 ```
 
-This means all accessories move as a group when the placement sliders move.
-Per-character `CHARACTER_ANCHORS` in `anchors.js` handle the base position
-shift; the sliders let the user fine-tune from there.
+The `anchors` prop comes from the page: it measures the injected contract
+defs (`#mascot-background`.getBBox()) and runs `autoAnchors(bbox)` — so a
+hat lands on the crown of ANY silhouette (star spike, heart lobes, squished
+pill, traced PNG) before the user touches a slider. `faceCenter` stays
+canonical because the eyes are a franchise constant. Named roster
+characters fall back to `CHARACTER_ANCHORS`.
+
+Worn accessories also nudge the mascot's BEHAVIOR in design mode
+(`accessoryBehaviorNudges` in accessories.js — crown = regal stillness,
+party hat = blinky bounce). Merge order: character profile → hat nudges →
+user sliders (the user always wins).
 
 ### Behaviors — no presets in the UI
 

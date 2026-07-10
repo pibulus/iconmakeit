@@ -12,86 +12,92 @@
   /* ── Palette ──
      Refined "soft orchid" set: a calm violet → muted rose. Less neon than the
      old hot purple/magenta — elegant + fresh, still warm pastel-punk. */
-  --color-purple-deep:    #5b3fb0;  /* deep iris */
-  --color-purple:         #7c5cdb;  /* soft violet (primary) */
-  --color-purple-mid:     #9d83e6;  /* lighter violet */
-  --color-purple-soft:    rgba(124, 92, 219, 0.12);
-  --color-purple-mist:    rgba(124, 92, 219, 0.06);
-  --color-pink:           #c969a8;  /* muted orchid */
-  --color-pink-bright:    #e29bc9;  /* soft rose */
-  --color-pink-soft:      rgba(226, 155, 201, 0.16);
-  --color-pink-mist:      rgba(226, 155, 201, 0.07);
-  --color-ink:            #2b2440;  /* ink with a violet undertone */
-  --color-ink-muted:      #6a6080;
-  --color-ink-faint:      #9a90ad;
-  --color-ink-ghost:      #b3aac4;
-  --color-white:          #ffffff;
-  --color-white-glass:    rgba(255, 255, 255, 0.62);
-  --color-white-solid:    rgba(255, 255, 255, 0.94);
-  --color-success:        #2f8f5b;
-  --color-error:          #c2544f;
-  --color-pink-dark:      #8a4a73;  /* readable orchid for text */
-  --color-lavender-pale:  #f1edfa;
-  --color-slider-track:   linear-gradient(90deg, #ece7fb 0%, #f3dcec 100%);
+  --color-purple-deep: #5b3fb0; /* deep iris */
+  --color-purple: #7c5cdb; /* soft violet (primary) */
+  --color-purple-mid: #9d83e6; /* lighter violet */
+  --color-purple-soft: rgba(124, 92, 219, 0.12);
+  --color-purple-mist: rgba(124, 92, 219, 0.06);
+  --color-pink: #c969a8; /* muted orchid */
+  --color-pink-bright: #e29bc9; /* soft rose */
+  --color-pink-soft: rgba(226, 155, 201, 0.16);
+  --color-pink-mist: rgba(226, 155, 201, 0.07);
+  --color-ink: #2b2440; /* ink with a violet undertone */
+  --color-ink-muted: #6a6080;
+  --color-ink-faint: #9a90ad;
+  --color-ink-ghost: #b3aac4;
+  --color-white: #ffffff;
+  --color-white-glass: rgba(255, 255, 255, 0.62);
+  --color-white-solid: rgba(255, 255, 255, 0.94);
+  --color-success: #2f8f5b;
+  --color-error: #c2544f;
+  --color-pink-dark: #8a4a73; /* readable orchid for text */
+  --color-lavender-pale: #f1edfa;
+  --color-slider-track: linear-gradient(90deg, #ece7fb 0%, #f3dcec 100%);
 
   /* ── Background ──
      Softer, fresher washes — less saturated than the old f3e8ff/fce7f3. */
-  --ds-bg:    #f6f2fc;
-  --ds-bg-2:  #faf0f6;
-  --ds-ink:   var(--color-ink);
+  --ds-bg: #f6f2fc;
+  --ds-bg-2: #faf0f6;
+  --ds-ink: var(--color-ink);
 
   /* ── Spacing (8px grid) ── */
-  --sp-1:  4px;   /* half-unit — use sparingly */
-  --sp-2:  8px;
-  --sp-3:  12px;
-  --sp-4:  16px;
-  --sp-5:  24px;
-  --sp-6:  32px;
-  --sp-7:  48px;
-  --sp-8:  64px;
+  --sp-1: 4px; /* half-unit — use sparingly */
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
 
   /* ── Border radii ── */
-  --radius-sm:   8px;
-  --radius-md:   12px;
-  --radius-lg:   16px;
-  --radius-xl:   20px;
-  --radius-2xl:  24px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
   --radius-full: 9999px;
 
   /* ── Border widths ── */
-  --border-chip:   2px;
-  --border-panel:  3px;
-  --border-stage:  3px;
+  --border-chip: 2px;
+  --border-panel: 3px;
+  --border-stage: 3px;
 
   /* ── Shadows (soft only — no harsh drop shadows) ── */
-  --shadow-stage:   0 24px 60px -20px rgba(147, 51, 234, 0.28),
-                    0 8px 24px -8px  rgba(147, 51, 234, 0.14);
-  --shadow-panel:   0 8px 32px -8px  rgba(147, 51, 234, 0.10);
-  --shadow-chip-on: 0 4px 0 0        rgba(147, 51, 234, 0.28);
-  --shadow-btn-dl:  0 4px 0 0        rgba(109, 23, 180, 0.35);
-  --shadow-btn-dl-hover: 0 6px 0 0   rgba(109, 23, 180, 0.4);
+  --shadow-stage:
+    0 24px 60px -20px rgba(147, 51, 234, 0.28),
+    0 8px 24px -8px rgba(147, 51, 234, 0.14);
+  --shadow-panel: 0 8px 32px -8px rgba(147, 51, 234, 0.1);
+  --shadow-chip-on: 0 4px 0 0 rgba(147, 51, 234, 0.28);
+  --shadow-btn-dl: 0 4px 0 0 rgba(109, 23, 180, 0.35);
+  --shadow-btn-dl-hover: 0 6px 0 0 rgba(109, 23, 180, 0.4);
   --shadow-btn-copy-hover: 0 4px 0 0 rgba(219, 39, 119, 0.22);
-  --shadow-toast:   0 12px 40px -8px rgba(42, 34, 51, 0.45);
-  --shadow-preset-hover: 0 4px 0 0   rgba(147, 51, 234, 0.18);
+  --shadow-toast: 0 12px 40px -8px rgba(42, 34, 51, 0.45);
+  --shadow-preset-hover: 0 4px 0 0 rgba(147, 51, 234, 0.18);
 
   /* ── Transitions ── */
-  --t-fast:        80ms  ease;
-  --t-base:        150ms ease;
-  --t-slow:        250ms ease;
-  --t-spring:      200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-fast: 80ms ease;
+  --t-base: 150ms ease;
+  --t-slow: 250ms ease;
+  --t-spring: 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
   /* Spring easing for tactile magnify/bounce — cubic-bezier(0.68,-0.55,0.265,1.55) */
-  --ease-spring:   cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  --ease-bounce:   cubic-bezier(0.34, 1.56, 0.64, 1);
-  --t-tactile:     180ms var(--ease-spring);
-  --t-lift:        160ms var(--ease-bounce);
+  --ease-spring: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-tactile: 180ms var(--ease-spring);
+  --t-lift: 160ms var(--ease-bounce);
 
   /* ── Typography ── */
-  --text-label:  0.7rem;
-  --text-body:   0.85rem;
-  --text-hint:   0.72rem;
-  --fw-label:    800;
-  --fw-body:     600;
-  --fw-heavy:    900;
+  --text-label: 0.7rem;
+  --text-body: 0.85rem;
+  --text-hint: 0.72rem;
+  --fw-label: 800;
+  --fw-body: 600;
+  --fw-heavy: 900;
+
+  /* ── Warm accent (alive-mode magic) — harmonized with the orchid set ── */
+  --color-cream: #fff9ee;
+  --color-butter: #ffe9a8;
+  --color-butter-deep: #e8c96a;
 }
 
 /* =============================================================
@@ -125,4 +131,165 @@ body {
 button:focus-visible,
 input[type="range"]:focus-visible {
   outline: none; /* handled per-component with box-shadow or border */
+}
+
+/* =============================================================
+   BUTTON SYSTEM — one language for every clickable.
+   Soft Neo Toybrut: pastel fill, chunky ink border, hard playful
+   shadow, spring hover. Compose: .btn + one variant (+ .btn-sm).
+   ============================================================= */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-full);
+  border: var(--border-chip) solid var(--color-ink);
+  font-family: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--fw-label);
+  letter-spacing: 0.01em;
+  color: var(--color-ink);
+  background: var(--color-white-solid);
+  box-shadow: 0 3px 0 0 var(--color-ink);
+  cursor: pointer;
+  transition:
+    transform var(--t-lift),
+    box-shadow var(--t-lift),
+    background var(--t-base),
+    border-color var(--t-base);
+}
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 0 var(--color-ink);
+}
+.btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--color-ink);
+  transition:
+    transform var(--t-fast),
+    box-shadow var(--t-fast);
+}
+.btn:focus-visible {
+  outline: 3px solid var(--color-purple);
+  outline-offset: 2px;
+}
+.btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: 0 3px 0 0 var(--color-ink) !important;
+}
+
+/* Variants — fills only; geometry/shadow stay identical */
+.btn-primary {
+  background: var(--color-purple);
+  border-color: var(--color-purple-deep);
+  color: var(--color-white);
+  box-shadow: 0 3px 0 0 var(--color-purple-deep);
+}
+.btn-primary:hover {
+  box-shadow: 0 5px 0 0 var(--color-purple-deep);
+}
+.btn-primary:active {
+  box-shadow: 0 1px 0 0 var(--color-purple-deep);
+}
+.btn-primary:disabled {
+  box-shadow: 0 3px 0 0 var(--color-purple-deep) !important;
+}
+
+.btn-magic {
+  background: var(--color-butter);
+  box-shadow: 0 3px 0 0 var(--color-ink);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--color-ink-ghost);
+  color: var(--color-ink-muted);
+  box-shadow: none;
+}
+.btn-ghost:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+  transform: none;
+  box-shadow: none;
+}
+.btn-ghost:active {
+  transform: scale(0.96);
+}
+
+.btn-sm {
+  min-height: 34px;
+  padding: 0 var(--sp-3);
+  font-size: 0.78rem;
+  border-width: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn:hover,
+  .btn:active {
+    transform: none;
+  }
+}
+
+/* =============================================================
+   RANGE SLIDERS — chunky pastel thumb + soft filled track.
+   Shared by the shape/eye/placement/behavior sliders.
+   ============================================================= */
+input[type="range"].ds-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].ds-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-slider-track);
+  border: 1.5px solid rgba(124, 92, 219, 0.18);
+}
+input[type="range"].ds-range::-moz-range-track {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-slider-track);
+  border: 1.5px solid rgba(124, 92, 219, 0.18);
+}
+input[type="range"].ds-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7.5px; /* centre on the 8px track */
+  border-radius: 50%;
+  background: var(--color-purple);
+  border: 3px solid var(--color-white);
+  box-shadow:
+    0 2px 0 0 rgba(109, 23, 180, 0.4),
+    0 3px 8px rgba(147, 51, 234, 0.35);
+  transition: transform var(--t-lift);
+}
+input[type="range"].ds-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-purple);
+  border: 3px solid var(--color-white);
+  box-shadow:
+    0 2px 0 0 rgba(109, 23, 180, 0.4),
+    0 3px 8px rgba(147, 51, 234, 0.35);
+}
+input[type="range"].ds-range:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+input[type="range"].ds-range:active::-webkit-slider-thumb {
+  transform: scale(1.05);
+}
+input[type="range"].ds-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(124, 92, 219, 0.35);
 }

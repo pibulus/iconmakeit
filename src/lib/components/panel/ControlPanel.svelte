@@ -43,7 +43,12 @@
     setTheme as setEngineTheme,
   } from "$lib/components/mascot";
   import { iconThemes, paletteFromStops } from "$lib/mascotThemes";
-  import { BASE_SHAPES, SHAPE_ORDER, buildShapeContract } from "$lib/shapeEngine.js";
+  import {
+    BASE_SHAPES,
+    SHAPE_ORDER,
+    buildShapeContract,
+    generateShapePath,
+  } from "$lib/shapeEngine.js";
   import { isSupporter } from "$lib/supporterService.js";
   import { play } from "$lib/soundService.js";
 
@@ -54,12 +59,31 @@
   // TalkType ghost outline (a ready character, not a generated shape). Picking it
   // renders art/ghost.svg instead of a morphable silhouette.
   const GHOST_BASE = "ghost";
+  // Mini silhouette previews — the same engine that draws the stage draws the
+  // chips, so what you see is what you pick.
+  function shapeIcon(base) {
+    const b = BASE_SHAPES[base] ?? BASE_SHAPES.round;
+    const d = generateShapePath({
+      kind: b.kind ?? "super",
+      roundness: b.roundness,
+      squish: b.squish,
+      wonk: b.wonk,
+      points: b.points ?? 5,
+    });
+    return `<svg viewBox="72 72 880 880"><path d="${d}" fill="currentColor"/></svg>`;
+  }
+  // The ghost is engine art, not a generated path — tiny hand-drawn stand-in.
+  const GHOST_ICON = `<svg viewBox="0 0 100 100"><path fill="currentColor" d="M50 10
+    C 27 10 16 28 16 48 L 16 82 Q 16 88 22 86 L 30 78 L 38 87 Q 41 90 44 87
+    L 50 80 L 56 87 Q 59 90 62 87 L 70 78 L 78 86 Q 84 88 84 82 L 84 48
+    C 84 28 73 10 50 10 Z"/></svg>`;
   const SHAPE_BASES = [
     ...SHAPE_ORDER.map((value) => ({
       value,
       label: value[0].toUpperCase() + value.slice(1),
+      icon: shapeIcon(value),
     })),
-    { value: GHOST_BASE, label: "Ghost" },
+    { value: GHOST_BASE, label: "Ghost", icon: GHOST_ICON },
   ];
   // Slider display config. Each shape's BASE_SHAPES.sliders picks which appear,
   // and BASE_SHAPES.labels can rename one (e.g. roundness → "Spikiness" for star).
@@ -191,10 +215,29 @@
 
   // --- picker options --------------------------------------------------------
   // Accessories: stackable, so drop the "none" entry (empty selection = bare).
+  // Each chip shows the accessory art itself over a faint head disc for context.
+  function accessoryIcon(svg) {
+    return `<svg viewBox="132 -160 760 940">
+      <circle cx="512" cy="470" r="290" fill="currentColor" opacity="0.13"/>
+      ${svg}
+    </svg>`;
+  }
   const accessoryOptions = getAccessoryNames()
     .filter((name) => name !== "none")
-    .map((name) => ({ value: name, label: getAccessory(name).label ?? name }));
-  const themes = Object.keys(iconThemes); // purple / sunset / mint / bubblegum
+    .map((name) => ({
+      value: name,
+      label: getAccessory(name).label ?? name,
+      icon: accessoryIcon(getAccessory(name).svg),
+    }));
+  // Gradient chips show the actual gradient, not its name.
+  const themes = Object.keys(iconThemes).map((name) => {
+    const t = iconThemes[name];
+    return {
+      value: name,
+      label: name,
+      swatch: `linear-gradient(135deg, ${t.start}, ${t.mid2}, ${t.end})`,
+    };
+  });
 
   // --- behavior: merge defaults + the user's partial overrides for display ---
   $: behavior = { ...DEFAULT_BEHAVIOR, ...$iconState.behavior };
@@ -267,7 +310,7 @@
           {#if usingTraced}
             <button
               type="button"
-              class="back-btn"
+              class="btn btn-ghost btn-sm clear-btn"
               on:click={() => resetState()}
               aria-label="Clear the uploaded drawing"
             >
@@ -289,7 +332,6 @@
             label="Make a shape"
             options={SHAPE_BASES}
             value={selectedBase}
-            columns={3}
             on:change={(e) => pickBase(e.detail)}
           />
           {#if usingShape}
@@ -299,10 +341,12 @@
                   <span>{s.label}</span>
                   <input
                     type="range"
+                    class="ds-range"
                     min={s.min}
                     max={s.max}
                     step={s.step}
                     value={params[s.id]}
+                    aria-valuetext={`${Math.round(((params[s.id] - s.min) / (s.max - s.min)) * 100)}%`}
                     on:input={(e) => onMorph(s.id, e.currentTarget.value)}
                     on:change={() => play("tick")}
                   />
@@ -315,10 +359,12 @@
                   <span>{e.label}</span>
                   <input
                     type="range"
+                    class="ds-range"
                     min="0"
                     max="1"
                     step="0.02"
                     value={eyes[e.id]}
+                    aria-valuetext={`${Math.round(eyes[e.id] * 100)}%`}
                     on:input={(ev) => onEye(e.id, ev.currentTarget.value)}
                     on:change={() => play("tick")}
                   />
@@ -342,11 +388,10 @@
 
       <!-- Accessories (stackable) -->
       <Picker
-        label="Accessories — mix & match"
+        label="Accessories"
         options={accessoryOptions}
         value={$iconState.accessories}
         multi={true}
-        columns={2}
         on:change={(e) => onAccessories(e.detail)}
       />
 
@@ -357,7 +402,7 @@
             <span class="size-label">Placement</span>
             <button
               type="button"
-              class="place-reset"
+              class="btn btn-ghost btn-sm"
               on:click={() =>
                 setAccessoryPlacement({
                   accessoryScale: 1,
@@ -371,26 +416,30 @@
           </div>
           <label class="morph-row">
             <span>Size</span>
-            <input type="range" min="0.6" max="1.6" step="0.02"
+            <input type="range" class="ds-range" min="0.6" max="1.6" step="0.02"
               value={$iconState.accessoryScale}
+              aria-valuetext={`${Math.round($iconState.accessoryScale * 100)}%`}
               on:input={(e) => setAccessoryScale(parseFloat(e.currentTarget.value))} />
           </label>
           <label class="morph-row">
             <span>X</span>
-            <input type="range" min="-260" max="260" step="4"
+            <input type="range" class="ds-range" min="-260" max="260" step="4"
               value={$iconState.accessoryX}
+              aria-valuetext={`${$iconState.accessoryX}`}
               on:input={(e) => setAccessoryPlacement({ accessoryX: parseFloat(e.currentTarget.value) })} />
           </label>
           <label class="morph-row">
             <span>Y</span>
-            <input type="range" min="-260" max="260" step="4"
+            <input type="range" class="ds-range" min="-260" max="260" step="4"
               value={$iconState.accessoryY}
+              aria-valuetext={`${$iconState.accessoryY}`}
               on:input={(e) => setAccessoryPlacement({ accessoryY: parseFloat(e.currentTarget.value) })} />
           </label>
           <label class="morph-row">
             <span>Rotate</span>
-            <input type="range" min="-45" max="45" step="1"
+            <input type="range" class="ds-range" min="-45" max="45" step="1"
               value={$iconState.accessoryRotate}
+              aria-valuetext={`${$iconState.accessoryRotate}°`}
               on:input={(e) => setAccessoryPlacement({ accessoryRotate: parseFloat(e.currentTarget.value) })} />
           </label>
         </div>
@@ -460,7 +509,7 @@
       <div class="export-row">
         <button
           type="button"
-          class="export-btn download"
+          class="btn btn-primary export-btn"
           on:click={onDownload}
           disabled={!exportSvg}
           title={exportSvg ? "Download the full icon set (PNG + SVG, all sizes)" : "Pick a starting point first"}
@@ -469,7 +518,7 @@
         </button>
         <button
           type="button"
-          class="export-btn copy"
+          class="btn export-btn"
           on:click={onCopy}
           disabled={!exportSvg}
           title={exportSvg ? "Copy the SVG contract to your clipboard" : "Pick a starting point first"}
@@ -587,31 +636,6 @@
     align-items: center;
     justify-content: space-between;
   }
-  .place-reset {
-    font-size: 0.68rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--color-ink-ghost, #b3aac4);
-    background: none;
-    border: none;
-    cursor: pointer;
-    min-height: 32px;
-    padding: 4px 10px;
-    border-radius: var(--radius-full, 999px);
-    transition:
-      color 140ms ease,
-      background 140ms ease,
-      transform 160ms var(--ease-bounce, cubic-bezier(0.34, 1.56, 0.64, 1));
-  }
-  .place-reset:hover {
-    color: var(--color-purple, #7c5cdb);
-    background: var(--color-purple-mist, rgba(124, 92, 219, 0.06));
-  }
-  .place-reset:active {
-    transform: scale(0.95);
-    transition: transform 70ms ease;
-  }
   .morph-row {
     display: grid;
     grid-template-columns: 96px 1fr;
@@ -623,11 +647,7 @@
     font-weight: 700;
     color: var(--color-ink-muted, #6a6080);
   }
-  .morph-row input[type="range"] {
-    width: 100%;
-    accent-color: var(--color-purple);
-    cursor: pointer;
-  }
+  /* range styling lives in app.css (.ds-range) — shared with alive-mode */
 
   .custom-gradient {
     display: flex;
@@ -756,120 +776,20 @@
     padding: var(--sp-2) 0;      /* 8px top/bottom — more breathing room */
   }
 
-  /* Back/clear button — simplified, spring tactile */
-  .back-btn {
+  /* Clear button — shared .btn system; just anchor it left */
+  .onramp-slot :global(.clear-btn) {
     align-self: flex-start;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--color-purple);
-    background: var(--color-purple-mist);
-    border: var(--border-chip) solid rgba(147, 51, 234, 0.22);
-    border-radius: var(--radius-full);
-    cursor: pointer;
-    padding: 0 var(--sp-3);
-    gap: var(--sp-1);
-    transition:
-      background 140ms ease,
-      border-color 140ms ease,
-      transform 160ms var(--ease-bounce),
-      box-shadow 160ms var(--ease-bounce);
-  }
-  .back-btn:hover {
-    background: rgba(147, 51, 234, 0.12);
-    border-color: rgba(147, 51, 234, 0.42);
-    transform: translateY(-2px) scale(1.04);
-    box-shadow: 0 4px 10px rgba(147, 51, 234, 0.14);
-  }
-  .back-btn:active {
-    transform: scale(0.95);
-    box-shadow: none;
-    transition: transform 70ms var(--ease-spring);
-  }
-  .back-btn:focus-visible {
-    outline: 3px solid var(--color-purple);
-    outline-offset: 2px;
   }
 
-  /* ── Export section ── */
+  /* ── Export section — buttons use the shared .btn system (app.css) ── */
   .export-row {
     display: flex;
     flex-direction: column;
     gap: var(--sp-2);           /* 8px */
   }
-  .export-btn {
+  .export-row :global(.export-btn) {
     width: 100%;
-    border-radius: var(--radius-lg);  /* 16px */
     min-height: 48px;
-    padding: var(--sp-2) var(--sp-4);
-    font-size: 0.93rem;
-    font-weight: var(--fw-label);
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    border: var(--border-chip) solid transparent;
-    /* Spring tactile: lift+scale on hover, micro-bounce on press */
-    transition:
-      transform 170ms var(--ease-bounce),
-      box-shadow 170ms var(--ease-bounce),
-      background 140ms ease,
-      border-color 140ms ease;
-  }
-  .export-btn:active {
-    transition:
-      transform 80ms var(--ease-spring),
-      box-shadow 80ms ease;
-  }
-  .export-btn:focus-visible {
-    outline: 3px solid var(--color-purple);
-    outline-offset: 2px;
-  }
-  .export-btn:disabled {
-    opacity: 0.38;
-    cursor: not-allowed;
-    box-shadow: none !important;
-    transform: none !important;
-    transition: none;
-  }
-
-  /* Primary CTA: Download — neo-toybrut raised, spring lift */
-  .export-btn.download {
-    background: var(--color-purple);
-    color: var(--color-white);
-    border-color: var(--color-purple-deep);
-    box-shadow: var(--shadow-btn-dl);
-  }
-  .export-btn.download:not(:disabled):hover {
-    transform: translateY(-3px) scale(1.02);
-    box-shadow: var(--shadow-btn-dl-hover);
-  }
-  .export-btn.download:not(:disabled):active {
-    transform: scale(0.97) translateY(2px);
-    box-shadow: 0 1px 0 0 rgba(109, 23, 180, 0.4);
-  }
-
-  /* Secondary: Copy SVG — pink family, same tactile treatment */
-  .export-btn.copy {
-    background: rgba(252, 231, 243, 0.85);
-    color: var(--color-pink-dark);
-    border-color: rgba(244, 114, 182, 0.45);
-  }
-  .export-btn.copy:not(:disabled):hover {
-    transform: translateY(-2px) scale(1.02);
-    background: rgba(252, 231, 243, 1);
-    box-shadow: var(--shadow-btn-copy-hover);
-  }
-  .export-btn.copy:not(:disabled):active {
-    transform: scale(0.97) translateY(1px);
-    box-shadow: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .export-btn {
-      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-    }
-    .export-btn:hover, .export-btn:active { transform: none; }
   }
 
   .export-hint {

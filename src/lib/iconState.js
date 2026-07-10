@@ -76,11 +76,11 @@ export function setSource(source) {
 }
 
 /**
- * Store a freshly traced result. Sets both SVGs and clears the roster
- * character selection so the stage knows to render the custom contract.
+ * Store a freshly traced result. Sets both SVGs and clears the generated
+ * shape so the stage knows to render the custom contract.
  */
 export function setTraced({ contractSvg, renderSvg }) {
-  patchState({ contractSvg, renderSvg, template: null });
+  patchState({ contractSvg, renderSvg, shape: null });
 }
 
 /** Switch to a built-in roster character (drops any traced custom art + shape). */
@@ -90,7 +90,6 @@ export function setCharacter(character) {
     contractSvg: null,
     renderSvg: null,
     source: null,
-    template: null,
     shape: null, // a character isn't a generated shape — clear it so the picker reads clean
   });
 }
@@ -105,7 +104,6 @@ export function setShape({ shape, contractSvg }) {
     contractSvg,
     renderSvg: null,
     source: null,
-    template: null,
   });
 }
 
@@ -196,7 +194,6 @@ export function shuffleState() {
     contractSvg: buildShapeContract(shape),
     renderSvg: null,
     source: null,
-    template: null,
     theme: pick(themeNames),
     customGradient: null,
     accessories,

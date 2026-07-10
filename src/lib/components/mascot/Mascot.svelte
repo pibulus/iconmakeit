@@ -13,7 +13,8 @@
 	import { createEyeTracking } from './eyeTracking.js';
 	import { getGradientId } from './gradients.js';
 	import { buildMascotPersonality } from './personality.js';
-	import { getAccessory } from './accessories.js';
+	import { getAccessory, accessoryBehaviorNudges } from './accessories.js';
+	import { accessoryFitTransform, CHARACTER_ANCHORS } from './anchors.js';
 	import { getCharacterUrl } from './characters.js';
 	import { resolveBehavior, getBehavior } from './behaviors.js';
 
@@ -48,6 +49,12 @@
 	export let accessoryX = 0;
 	export let accessoryY = 0;
 	export let accessoryRotate = 0;
+	// Silhouette anchors (anchors.js shape: { headTop, faceCenter, chin, scale }).
+	// Auto-fits each accessory to the CURRENT silhouette — a hat lands on the
+	// crown of a star just like on the ghost. Pass from autoAnchors(bbox) for
+	// custom art; named characters fall back to CHARACTER_ANCHORS. Null = the
+	// reference position (accessories render where they were authored).
+	export let anchors = null;
 	// Which character art to render (art/<name>.svg). Default: first available.
 	export let character = 'ghost';
 
@@ -69,7 +76,6 @@
 	let fullyReady = false; // Single initialization flag - prevents ALL rendering until ready
 	let readyRafId = null; // Track RAF for cleanup
 	let personalityStyle = '';
-	let personalityMood = 'drift';
 	// Themes are whatever the app registered via defineMascotThemes().
 	$: validThemes = new Set(getThemeNames());
 
@@ -78,19 +84,28 @@
 	$: animationsEnabled = !paused;
 	$: animationClass = animationsEnabled ? 'animations-enabled' : 'animations-paused';
 	$: gradientId = getGradientId(currentTheme);
-	// Normalize accessory to a list of non-empty SVG markup strings (supports
-	// single name or an array of names for stacking, e.g. sombrero + moustache).
+	// Normalize accessory to a list of {svg, anchor} entries (supports a single
+	// name or an array of names for stacking, e.g. sombrero + moustache). Each
+	// entry keeps its anchor kind so it can be fitted to the silhouette
+	// independently — the hat snaps to the crown, the moustache to the chin.
 	$: accessoryList = (Array.isArray(accessory) ? accessory : [accessory])
 		.filter((name) => name && name !== 'none')
-		.map((name) => getAccessory(name).svg)
-		.filter(Boolean);
+		.map((name) => getAccessory(name))
+		.filter((a) => a.svg);
+	// Resolved anchor set: explicit prop wins; named characters use their
+	// registered anchors; otherwise the reference (identity) position.
+	$: resolvedAnchors = anchors || CHARACTER_ANCHORS[character] || null;
 	$: mascotPathsUrl = getCharacterUrl(character);
 
-	// Live behavior tuning: when the tuner sliders (or character) change, push the new
-	// blink config to the running blink service so the preview updates without a remount.
+	// Live behavior tuning: when the tuner sliders (or character/ACCESSORIES)
+	// change, push the new blink config to the running blink service so the
+	// preview updates without a remount. Worn accessories nudge the behavior
+	// (crown = regal stillness, party hat = blinky) — the hat changes him even
+	// in design mode. Merge order: profile → hat nudges → user sliders.
 	// (Eye-tracking intensity is applied at init; blink frequency/speed is the visible knob.)
+	$: hatNudges = accessoryBehaviorNudges(Array.isArray(accessory) ? accessory : [accessory]);
 	$: if (fullyReady && browser) {
-		const beh = { ...getBehavior(character), ...(behavior || {}) };
+		const beh = { ...getBehavior(character), ...hatNudges, ...(behavior || {}) };
 		blinkService.setActiveBlinkConfig(resolveBehavior(beh).blink);
 	}
 	$: specialAnimationClass =
@@ -234,7 +249,6 @@
 		if (browser) {
 			const personality = buildMascotPersonality({ seed });
 			personalityStyle = personality.style;
-			personalityMood = personality.mood;
 
 			// Initialize element references for services
 			const elements = {
@@ -253,8 +267,9 @@
 			});
 
 			// Initialize blink service
-			// Resolve this mascot's behavior (named profile + any live overrides from the tuner)
-			const beh = { ...getBehavior(character), ...(behavior || {}) };
+			// Resolve this mascot's behavior (named profile + worn-accessory nudges
+			// + any live overrides from the tuner)
+			const beh = { ...getBehavior(character), ...hatNudges, ...(behavior || {}) };
 			const resolved = resolveBehavior(beh);
 
 			const cleanupBlinks = blinkService.initBlinking(elements, {
@@ -350,7 +365,6 @@
       {$mascotState.current === ANIMATION_STATES.WAKING_UP ? CSS_CLASSES.WAKING_UP : ''}
       {!interactive ? 'mascot-non-clickable' : ''}"
 	style="width: {width}; height: {height}; opacity: {opacity}; transform: scale({scale}); {personalityStyle}"
-	data-mascot-mood={personalityMood}
 	on:click={() => {
 		if (interactive) {
 			handleClick();
@@ -434,14 +448,17 @@
 
 					{#if accessoryList.length}
 						<!-- "New hat" layer(s) — ride the wobble/float, sit on top. Multiple
-						     accessories stack (e.g. sombrero + moustache). accessoryScale grows
-						     them about the 1024 center; accessoryOffsetY nudges vertically. -->
+						     accessories stack (e.g. sombrero + moustache). The OUTER group is
+						     the user's fine-tune (X/Y/Rotate/Size sliders); each INNER group
+						     auto-fits its accessory to the silhouette via its anchor kind, so
+						     a hat lands on the crown of ANY shape before the user touches a
+						     slider. -->
 						<g
 							class="mascot-layer mascot-accessory"
 							transform={`translate(${accessoryX} ${accessoryOffsetY + accessoryY}) translate(512 512) rotate(${accessoryRotate}) scale(${accessoryScale}) translate(-512 -512)`}
 						>
-							{#each accessoryList as svg}
-								<g>{@html svg}</g>
+							{#each accessoryList as acc}
+								<g transform={accessoryFitTransform(resolvedAnchors, acc.anchor)}>{@html acc.svg}</g>
 							{/each}
 						</g>
 					{/if}
