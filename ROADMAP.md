@@ -35,6 +35,22 @@ seconds — drop a drawing or pick a mascot, dress it up, export.**
 - **Sudden colours** — impulse flashes (poke blush, TASTING fed images — the
   body flashes the food's colour), mood saturation posture, glitch hue snaps.
 
+## 🎯 next up (pick-up point after feat/soul-alive-mode)
+
+- **Merge feat/soul-alive-mode → main + deploy** — the branch is green (lint 0,
+  build ✓, all verified live in-browser). ONE deploy requirement: set
+  `OPENROUTER_API_KEY` in the prod env or the pets speak kaomoji-only.
+- **Juice wishlist (cheap wins scoped, not built):** drag-to-stretch taffy
+  physics (spring exists in creatureFx, needs pointer-move wiring — the
+  juiciest remaining thing); cursor-proximity excitement (eyeTracking already
+  computes distances, unused); eyes glance UP at a newly-added hat; mood-pitched
+  boops (feral squeaks higher — Weightless takes a frequency option).
+- **Trait hijack** — let a maxed leaning occasionally override the register
+  roll outright ("won't answer, too busy thinking about soup cans today") —
+  RimWorld-style visible obsession spirals.
+- **Pet PWA polish** — tiny service worker for offline shell; name-your-pet
+  field in the HatchModal (codec already carries `n`).
+
 ## 🎯 v2 candidates
 
 - **Deploy to iconmakeit.app** (Porkbun → Cloudflare → Pi)
