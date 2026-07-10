@@ -287,14 +287,18 @@ export function pokeSoul() {
   noteEvent("gave you a little poke");
   fx?.poke(1); // the climbing bounce
   fx?.burst(1 + (Math.random() < 0.4 ? 1 : 0)); // a kawaii pop or two
+  colour?.impulse(["#ff9ad2", "#ff5fa8"], 0.35, 0.3); // a quick pink blush
   if (body.stim > SOUL.tune.overstimAt) {
+    colour?.impulse(["#ffffff", "#ffd0f0"], 0.6, 0.5); // white-hot "TOO MUCH" pop
     recordMoment("the time you got poked until you saw stars"); // daily-deduped
     say("overstim");
   } else if (Math.random() < 0.35) say("poke");
 }
 
-// Feed = drop an image. Caller passes the rough colour name (derived live).
-export function feedSoul(colourName) {
+// Feed = drop an image. Caller passes the rough colour name (for the words)
+// and the actual average hex (for the body): he literally FLASHES the colour
+// of what he just ate, then it fades like a taste.
+export function feedSoul(colourName, hex) {
   if (!get(alive)) return;
   body.hunger = Math.max(0, body.hunger - SOUL.tune.feedSatiates);
   body.lastTended = Date.now();
@@ -302,6 +306,7 @@ export function feedSoul(colourName) {
   noteEvent(`fed you something ${colourName || "colourful"}`);
   if (Math.random() < 0.35)
     recordMoment(`your human fed you something ${colourName || "colourful"}`);
+  if (hex) colour?.impulse(hex, 0.8, 1.1); // taste it — strong, lingering
   fx?.poke(0.8); // a happy little hop
   fx?.burst(2);
   say("fed", colourName);

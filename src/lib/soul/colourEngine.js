@@ -89,6 +89,11 @@ function shiftHue(hex, deg) {
   const [h, s, l] = rgbToHsl(hexToRgb(hex));
   return rgbToHex(hslToRgb([h + deg, s, l]));
 }
+// scale a hex colour's saturation (1 = unchanged, <1 washed out, >1 vivid)
+function scaleSat(hex, mult) {
+  const [h, s, l] = rgbToHsl(hexToRgb(hex));
+  return rgbToHex(hslToRgb([h, clamp01(s * mult), l]));
+}
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
@@ -159,6 +164,24 @@ const FLOW_GAIN = 1.2; // extra churn per unit energy
 const HUE_AMP_MIN = 4; // ° — subtle breathing at rest
 const HUE_AMP_GAIN = 10; // ° — extra swing when agitated (→ ±14° feral)
 
+// mood → saturation posture. Emotion isn't only WHICH colour — it's how ALIVE
+// the colour is. Sleepy/sulking wash out; feral/glitching go oversaturated.
+const MOOD_SAT = {
+  sleepy: 0.72,
+  sulking: 0.6,
+  needy: 0.85,
+  hungry: 0.95,
+  content: 1,
+  gleeful: 1.12,
+  dizzy: 1.12,
+  feral: 1.22,
+  glitching: 1.3,
+};
+
+// glitching mood: rare single-frame hue SNAPS — the colour "skips" like a
+// scratched CD, then lands back on the flow next frame. Pure frame-local.
+const GLITCH_SNAP_CHANCE = 0.05; // per frame while glitching (~3/sec at 60fps)
+
 // —— the stateful blender (one per wake) ——
 export function createColourEngine({ getMood, push }) {
   let resting = ["#7c3aed", "#f472b6"]; // overwritten by setResting
@@ -166,6 +189,10 @@ export function createColourEngine({ getMood, push }) {
   let cur = { stops: ["#7c3aed", "#f472b6"], intensity: 0 };
   let huePhase = 0;
   let lastNow = null;
+  // SUDDEN colour: a fast-decaying spike laid over the slow mood blend.
+  // Poke = a blush; feed = he flashes the colour of the food; overstim = a
+  // white-hot pop. Strength decays exponentially (tau seconds) back to zero.
+  let spike = null; // { tint: [hexA, hexB], strength, tau }
 
   return {
     setResting(stops) {
@@ -175,6 +202,15 @@ export function createColourEngine({ getMood, push }) {
     setMood(mood) {
       const mt = moodTint(mood);
       target = { ...mt, hot: HOT_MOODS.has(mood?.name) };
+    },
+    /**
+     * A sudden colour event. `tint` = a hex string (pair derived) or a
+     * [hexA, hexB] pair. strength 0..1 = how far the body flashes toward it;
+     * tau = decay seconds (0.3 = a blink of a blush, 1.0 = a lingering taste).
+     */
+    impulse(tint, strength = 0.7, tau = 0.4) {
+      const pair = Array.isArray(tint) ? tint : [tint, shiftHue(tint, 24)];
+      spike = { tint: pair, strength: clamp01(strength), tau };
     },
     frame(now) {
       if (lastNow == null) lastNow = now;
@@ -196,13 +232,33 @@ export function createColourEngine({ getMood, push }) {
       // continuous hue flow on top — speed scales with energy, amplitude with agitation
       huePhase += dt * (FLOW_BASE + (mood.energy || 0) * FLOW_GAIN);
       const amp = HUE_AMP_MIN + cur.intensity * HUE_AMP_GAIN;
-      const out = hueFlow(cur.stops, huePhase, amp);
+      let out = hueFlow(cur.stops, huePhase, amp);
+
+      // the SPIKE — instant hit, exponential fade. Applied after the slow
+      // blend so a blush reads over any mood.
+      if (spike) {
+        out = blendStops(out, spike.tint, spike.strength);
+        spike.strength *= Math.exp(-dt / spike.tau);
+        if (spike.strength < 0.02) spike = null;
+      }
+
+      // saturation posture: emotion changes how ALIVE the colour is
+      const sat = MOOD_SAT[mood.name] ?? 1;
+      if (sat !== 1) out = [scaleSat(out[0], sat), scaleSat(out[1], sat)];
+
+      // glitching: rare single-frame hue snaps — a scratched-CD colour skip
+      if (mood.name === "glitching" && Math.random() < GLITCH_SNAP_CHANCE) {
+        const jump = 90 + Math.random() * 180;
+        out = [shiftHue(out[0], jump), shiftHue(out[1], -jump)];
+      }
+
       push(`${out[0]},${out[1]}`);
     },
     reset() {
       cur = { stops: [...resting], intensity: 0 };
       huePhase = 0;
       lastNow = null;
+      spike = null;
     },
   };
 }

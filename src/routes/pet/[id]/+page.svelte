@@ -23,6 +23,7 @@
   import { buildShapeContract } from "$lib/shapeEngine.js";
   import { patchState } from "$lib/iconState.js";
   import { play } from "$lib/soundService.js";
+  import { imageColour } from "$lib/imageColour.js";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
   import { alive, wake, sleep, pokeSoul, feedSoul, tellSoul, moodStore } from "$lib/soul/soul.js";
 
@@ -49,13 +50,15 @@
     tellSoul(t);
   }
 
-  // feed by dropping an image — same joy as the studio stage
+  // feed by dropping an image — same joy as the studio stage; he flashes the
+  // colour of what he ate.
   async function handleDrop(e) {
     e.preventDefault();
     const imgs = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith("image/"));
     for (const f of imgs) {
+      const taste = await imageColour(f).catch(() => ({ name: "colourful", hex: null }));
       mascot?.pulse?.();
-      feedSoul("colourful");
+      feedSoul(taste.name, taste.hex);
     }
   }
 

@@ -37,6 +37,7 @@
   import SoulStage from "$lib/soul/SoulStage.svelte";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
   import { alive, pokeSoul, feedSoul } from "$lib/soul/soul.js";
+  import { imageColour } from "$lib/imageColour.js";
 
   function handleShuffle() {
     shuffleState();
@@ -56,55 +57,17 @@
       f.type.startsWith("image/"),
     );
     for (const f of imgs) {
-      const name = await imageColorName(f).catch(() => "colourful");
+      const taste = await imageColour(f).catch(() => ({
+        name: "colourful",
+        hex: null,
+      }));
       mascot?.react?.(1);
       mascot?.pulse?.();
-      feedSoul(name);
+      feedSoul(taste.name, taste.hex);
     }
   }
   function handleStageDragOver(e) {
     if ($alive) e.preventDefault(); // allow the drop only while alive
-  }
-
-  // average colour of an image → a rough human name (derived live, not hardcoded)
-  function imageColorName(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = c.height = 16;
-        const ctx = c.getContext("2d");
-        ctx.drawImage(img, 0, 0, 16, 16);
-        const d = ctx.getImageData(0, 0, 16, 16).data;
-        let r = 0,
-          g = 0,
-          b = 0,
-          n = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          r += d[i];
-          g += d[i + 1];
-          b += d[i + 2];
-          n++;
-        }
-        URL.revokeObjectURL(url);
-        resolve(colourName({ r: r / n, g: g / n, b: b / n }));
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject();
-      };
-      img.src = url;
-    });
-  }
-  function colourName({ r, g, b }) {
-    const max = Math.max(r, g, b),
-      min = Math.min(r, g, b),
-      l = (max + min) / 2;
-    if (max - min < 25) return l < 70 ? "dark" : l > 185 ? "bright" : "grey";
-    if (r >= g && r >= b) return g > b ? "warm orange" : "red";
-    if (g >= r && g >= b) return "green";
-    return "blue";
   }
   import {
     copyContractSvg,
