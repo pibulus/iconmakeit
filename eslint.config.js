@@ -20,5 +20,14 @@ export default [
         ...globals.node,
       },
     },
+    rules: {
+      // Every {@html} in this app renders ENGINE-GENERATED markup — the shape
+      // engine's contract SVG, the accessory registry's authored SVG strings,
+      // or JSON.stringify'd literals. User input never reaches an {@html}
+      // (the pet codec sanitizes URL configs down to clamped numbers +
+      // whitelisted names before any markup is built). Keep it off rather
+      // than sprinkling per-site disables.
+      "svelte/no-at-html-tags": "off",
+    },
   },
 ];

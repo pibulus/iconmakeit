@@ -29,15 +29,17 @@
   }
 </script>
 
+<svelte:window on:keydown={(e) => open && e.key === "Escape" && close()} />
+
 {#if open}
-  <div class="scrim" on:click={close} role="presentation">
-    <div
-      class="card"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Your hatched pet"
-      on:click|stopPropagation
-    >
+  <!-- click-to-close only fires on the scrim itself, so the card needs no
+       stopPropagation click handler (keeps the dialog a11y-clean) -->
+  <div
+    class="scrim"
+    on:click={(e) => e.target === e.currentTarget && close()}
+    role="presentation"
+  >
+    <div class="card" role="dialog" aria-modal="true" aria-label="Your hatched pet" tabindex="-1">
       <h2>🐣 {name ? `${name} hatched!` : "your pet hatched!"}</h2>
       <p class="sub">
         this link IS the pet — no account, no upload. open it on your phone and

@@ -10,7 +10,6 @@
   // design panel here, just the pet.
 
   import { onMount, onDestroy, tick } from "svelte";
-  import { browser } from "$app/environment";
 
   import {
     Mascot,

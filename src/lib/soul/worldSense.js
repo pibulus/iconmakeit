@@ -44,7 +44,6 @@ const state = {
 
 let running = false;
 let weatherTimer = null;
-let batteryRef = null;
 const listeners = []; // [target, event, fn] for clean teardown
 
 // ── clock / season (pure, no state) ──────────────────────────────────
@@ -244,7 +243,6 @@ async function watchBattery() {
   if (!navigator.getBattery) return; // Safari/Firefox: no battery sense
   try {
     const b = await navigator.getBattery();
-    batteryRef = b;
     const update = () => {
       state.battery = { level: b.level, charging: b.charging };
     };
@@ -315,7 +313,6 @@ export function stopWorldSense() {
       /* ignore */
     }
   }
-  batteryRef = null;
 }
 
 // ── consumers ─────────────────────────────────────────────────────────

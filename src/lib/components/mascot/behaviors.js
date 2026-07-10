@@ -83,7 +83,7 @@ export function getBehavior(character) {
  */
 export function resolveBehavior(input) {
   const b =
-    typeof input === 'string' || input == null
+    typeof input === "string" || input == null
       ? getBehavior(input)
       : { ...DEFAULT_BEHAVIOR, ...input };
   return {
@@ -93,7 +93,10 @@ export function resolveBehavior(input) {
       MIN_GAP: Math.round(BLINK_CONFIG.MIN_GAP * b.blinkGap),
       MAX_GAP: Math.round(BLINK_CONFIG.MAX_GAP * b.blinkGap),
       SINGLE_DURATION: Math.round(BLINK_CONFIG.SINGLE_DURATION * b.blinkSpeed),
-      DOUBLE_CHANCE: Math.min(1, BLINK_CONFIG.DOUBLE_CHANCE * b.doubleBlinkChance),
+      DOUBLE_CHANCE: Math.min(
+        1,
+        BLINK_CONFIG.DOUBLE_CHANCE * b.doubleBlinkChance,
+      ),
     },
     wobble: {
       ...WOBBLE_CONFIG,
@@ -108,9 +111,18 @@ export function resolveBehavior(input) {
     },
     timing: {
       ...ANIMATION_TIMING,
-      GRADIENT_SHIFT_DURATION: scaleDuration(ANIMATION_TIMING.GRADIENT_SHIFT_DURATION, b.gradientMotion),
-      SHIMMER_DURATION: scaleDuration(ANIMATION_TIMING.SHIMMER_DURATION, b.gradientMotion),
-      COLOR_PULSE_DURATION: scaleDuration(ANIMATION_TIMING.COLOR_PULSE_DURATION, b.gradientMotion),
+      GRADIENT_SHIFT_DURATION: scaleDuration(
+        ANIMATION_TIMING.GRADIENT_SHIFT_DURATION,
+        b.gradientMotion,
+      ),
+      SHIMMER_DURATION: scaleDuration(
+        ANIMATION_TIMING.SHIMMER_DURATION,
+        b.gradientMotion,
+      ),
+      COLOR_PULSE_DURATION: scaleDuration(
+        ANIMATION_TIMING.COLOR_PULSE_DURATION,
+        b.gradientMotion,
+      ),
     },
   };
 }

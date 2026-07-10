@@ -267,7 +267,6 @@ const EYE_RIGHT =
 // Canonical eye geometry centres (from eyes.svg) — used to transform, never redraw.
 const EYE_L_C = [388, 462];
 const EYE_R_C = [638, 464];
-const EYE_MID_X = 513;
 
 /**
  * Build an SVG transform for one eye from the eye params. The canonical paths are

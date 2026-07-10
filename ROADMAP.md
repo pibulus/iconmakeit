@@ -4,6 +4,7 @@ Living candidate list. North star: **make a little guy and ship a whole icon set
 seconds — drop a drawing or pick a mascot, dress it up, export.**
 
 ## ✅ v1 (built — leveled up well, not deployed yet)
+
 - Visual factory: ControlPanel (drop-zone → character → hat → gradient → behavior →
   export), big live mascot STAGE
 - **PNG → SVG trace** via `/api/trace` (returns the family-contract SVG)
@@ -11,6 +12,7 @@ seconds — drop a drawing or pick a mascot, dress it up, export.**
 - Character × accessory × theme, live recolour, full SEO/OG
 
 ## ✅ v2 landed (feat/soul-alive-mode)
+
 - **Alive mode** — the designed icon wakes up: mood/memory/voice (soul engine),
   RimWorld trait stacking, manic-kawaii persona, reason-first protocol
 - **World senses** — worldSense.js: city (from the clock's timezone, no GPS),
@@ -24,8 +26,17 @@ seconds — drop a drawing or pick a mascot, dress it up, export.**
   from the link = your glitch pet as its own home-screen app.
 - **Solid-ink wardrobe + anchors** — hats sit on the crown of any silhouette,
   scaled to head width; exports (icon set + pet icons) bake the accessories.
+- **Identity layer** — arbitrary tastes rolled at birth (fav colour/food, a
+  small fear, a lucky d20), DAILY fascination dice, an episodic diary, and a
+  starsign-unlocked horoscope register. Soul card in the brain panel.
+- **The juice** — directional poke squish (+ the pulse() bug that made pokes
+  invisible for months), hat-lag secondary motion, mood eyelids, side-pitched
+  boops, dress-up blink reflex.
+- **Sudden colours** — impulse flashes (poke blush, TASTING fed images — the
+  body flashes the food's colour), mood saturation posture, glitch hue snaps.
 
 ## 🎯 v2 candidates
+
 - **Deploy to iconmakeit.app** (Porkbun → Cloudflare → Pi)
 - **Icons** for the app itself from a default mascot
 - **More characters + hats** in the shared kit (everything benefits — it's the source)
@@ -38,8 +49,10 @@ seconds — drop a drawing or pick a mascot, dress it up, export.**
 - Real checkout (shared family supporter system)
 
 ## ✋ Not doing
+
 Server-side rendering of icons (it's all client-side), accounts.
 
 ---
+
 _Part of the drag-into-mascot family — and the art source for the whole kit.
 See `apps/_ideas/`._

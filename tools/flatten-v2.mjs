@@ -81,13 +81,16 @@ function flag(name) {
   const i = argv.indexOf("--" + name);
   return i >= 0 ? argv[i + 1] : undefined;
 }
-function bool(name) { return argv.includes("--" + name); }
+function bool(name) {
+  return argv.includes("--" + name);
+}
 function multi(name) {
   // collect all values after --name up to the next --flag
   const i = argv.indexOf("--" + name);
   if (i < 0) return undefined;
   const out = [];
-  for (let j = i + 1; j < argv.length && !argv[j].startsWith("--"); j++) out.push(argv[j]);
+  for (let j = i + 1; j < argv.length && !argv[j].startsWith("--"); j++)
+    out.push(argv[j]);
   return out;
 }
 
@@ -97,19 +100,20 @@ if (configFile) cfg = JSON.parse(readFileSync(configFile, "utf8"));
 
 // CLI flags override config fields
 const cli = {
-  outer:      flag("outer"),
-  inner:      flag("inner"),
-  bevelSvg:   flag("bevel-svg"),
-  detailSvg:  flag("detail-svg"),
+  outer: flag("outer"),
+  inner: flag("inner"),
+  bevelSvg: flag("bevel-svg"),
+  detailSvg: flag("detail-svg"),
   detailFill: flag("detail-fill"),
-  detailOpacity: flag("detail-opacity") !== undefined ? +flag("detail-opacity") : undefined,
+  detailOpacity:
+    flag("detail-opacity") !== undefined ? +flag("detail-opacity") : undefined,
   eyeLeftSvg: flag("eye-left-svg"),
-  eyeRightSvg:flag("eye-right-svg"),
-  eyesSvg:    flag("eyes-svg"),
-  ink:        flag("ink"),
-  cream:      flag("cream"),
-  name:       flag("name"),
-  out:        flag("out"),
+  eyeRightSvg: flag("eye-right-svg"),
+  eyesSvg: flag("eyes-svg"),
+  ink: flag("ink"),
+  cream: flag("cream"),
+  name: flag("name"),
+  out: flag("out"),
 };
 for (const k in cli) if (cli[k] !== undefined) cfg[k] = cli[k];
 
@@ -124,16 +128,18 @@ if (gradCli) cfg.gradient = gradCli.split(",").map((s) => s.trim());
 const keepFrame = bool("keep-frame");
 
 // defaults
-cfg.ink           ??= "#1a1730";
-cfg.cream         ??= "#f4f1e4";
-cfg.detailFill    ??= cfg.ink;
+cfg.ink ??= "#1a1730";
+cfg.cream ??= "#f4f1e4";
+cfg.detailFill ??= cfg.ink;
 cfg.detailOpacity ??= 0.34;
-cfg.gradient      ??= ["#f1cba8", "#e8bdb0@0.45", "#c6a6d2"];
-cfg.name          ??= cfg.out ?? "mascot";
-cfg.out           ??= "out";
+cfg.gradient ??= ["#f1cba8", "#e8bdb0@0.45", "#c6a6d2"];
+cfg.name ??= cfg.out ?? "mascot";
+cfg.out ??= "out";
 
 if (!cfg.outer || !cfg.inner) {
-  console.error("error: outer + inner traces are required (config or --outer/--inner)");
+  console.error(
+    "error: outer + inner traces are required (config or --outer/--inner)",
+  );
   process.exit(1);
 }
 
@@ -146,7 +152,9 @@ if (!cfg.outer || !cfg.inner) {
 // ----------------------------------------------------------------------------
 function makeTransforms(svg) {
   // potrace prints e.g.  transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)"
-  const m = svg.match(/translate\(([\d.eE+-]+),\s*([\d.eE+-]+)\)\s*scale\(([\d.eE+-]+),\s*([-\d.eE+]+)\)/);
+  const m = svg.match(
+    /translate\(([\d.eE+-]+),\s*([\d.eE+-]+)\)\s*scale\(([\d.eE+-]+),\s*([-\d.eE+]+)\)/,
+  );
   const tX = m ? +m[1] : 0;
   const tY = m ? +m[2] : 1024;
   const sX = m ? +m[3] : 0.1;
@@ -161,7 +169,11 @@ function makeTransforms(svg) {
 // Flatten one d-string -> array of {d, isFrame}. Handles M/m L/l H/h V/v C/c Z.
 function flattenD(d, T) {
   const t = d.match(/[MmLlHhVvCcSsQqTtAaZz]|-?\d*\.?\d+(?:[eE]-?\d+)?/g);
-  let i = 0, px = 0, py = 0, sx = 0, sy = 0;
+  let i = 0,
+    px = 0,
+    py = 0,
+    sx = 0,
+    sy = 0;
   const n = () => parseFloat(t[i++]);
   const num = () => i < t.length && /^-?[\d.]/.test(t[i]);
   const subpaths = [];
@@ -169,12 +181,19 @@ function flattenD(d, T) {
   const closeSub = () => {
     if (!cur.length) return;
     // frame = straight-line-only loop spanning the whole canvas
-    const xs = [], ys = [];
+    const xs = [],
+      ys = [];
     let allStraight = true;
     for (const seg of cur) {
-      if (!/^[MLZ]/.test(seg)) { allStraight = false; continue; }
+      if (!/^[MLZ]/.test(seg)) {
+        allStraight = false;
+        continue;
+      }
       const m = seg.match(/^[ML] (-?[\d.]+) (-?[\d.]+)$/);
-      if (m) { xs.push(+m[1]); ys.push(+m[2]); }
+      if (m) {
+        xs.push(+m[1]);
+        ys.push(+m[2]);
+      }
     }
     const spanX = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
     const spanY = ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
@@ -184,17 +203,95 @@ function flattenD(d, T) {
   };
   while (i < t.length) {
     const c = t[i++];
-    if (c === "M") { closeSub(); px = n(); py = n(); sx = px; sy = py; cur.push(`M ${T.tx(px)} ${T.ty(py)}`); while (num()) { px = n(); py = n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "m") { closeSub(); px += n(); py += n(); sx = px; sy = py; cur.push(`M ${T.tx(px)} ${T.ty(py)}`); while (num()) { px += n(); py += n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "L") { while (num()) { px = n(); py = n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "l") { while (num()) { px += n(); py += n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "H") { while (num()) { px = n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "h") { while (num()) { px += n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "V") { while (num()) { py = n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "v") { while (num()) { py += n(); cur.push(`L ${T.tx(px)} ${T.ty(py)}`); } }
-    else if (c === "C") { while (num()) { const a = n(), b = n(), cc = n(), d2 = n(), e = n(), f = n(); cur.push(`C ${T.tx(a)} ${T.ty(b)} ${T.tx(cc)} ${T.ty(d2)} ${T.tx(e)} ${T.ty(f)}`); px = e; py = f; } }
-    else if (c === "c") { while (num()) { const a = px + n(), b = py + n(), cc = px + n(), d2 = py + n(), e = px + n(), f = py + n(); cur.push(`C ${T.tx(a)} ${T.ty(b)} ${T.tx(cc)} ${T.ty(d2)} ${T.tx(e)} ${T.ty(f)}`); px = e; py = f; } }
-    else if (c === "Z" || c === "z") { cur.push("Z"); px = sx; py = sy; }
+    if (c === "M") {
+      closeSub();
+      px = n();
+      py = n();
+      sx = px;
+      sy = py;
+      cur.push(`M ${T.tx(px)} ${T.ty(py)}`);
+      while (num()) {
+        px = n();
+        py = n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "m") {
+      closeSub();
+      px += n();
+      py += n();
+      sx = px;
+      sy = py;
+      cur.push(`M ${T.tx(px)} ${T.ty(py)}`);
+      while (num()) {
+        px += n();
+        py += n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "L") {
+      while (num()) {
+        px = n();
+        py = n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "l") {
+      while (num()) {
+        px += n();
+        py += n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "H") {
+      while (num()) {
+        px = n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "h") {
+      while (num()) {
+        px += n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "V") {
+      while (num()) {
+        py = n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "v") {
+      while (num()) {
+        py += n();
+        cur.push(`L ${T.tx(px)} ${T.ty(py)}`);
+      }
+    } else if (c === "C") {
+      while (num()) {
+        const a = n(),
+          b = n(),
+          cc = n(),
+          d2 = n(),
+          e = n(),
+          f = n();
+        cur.push(
+          `C ${T.tx(a)} ${T.ty(b)} ${T.tx(cc)} ${T.ty(d2)} ${T.tx(e)} ${T.ty(f)}`,
+        );
+        px = e;
+        py = f;
+      }
+    } else if (c === "c") {
+      while (num()) {
+        const a = px + n(),
+          b = py + n(),
+          cc = px + n(),
+          d2 = py + n(),
+          e = px + n(),
+          f = py + n();
+        cur.push(
+          `C ${T.tx(a)} ${T.ty(b)} ${T.tx(cc)} ${T.ty(d2)} ${T.tx(e)} ${T.ty(f)}`,
+        );
+        px = e;
+        py = f;
+      }
+    } else if (c === "Z" || c === "z") {
+      cur.push("Z");
+      px = sx;
+      py = sy;
+    }
   }
   closeSub();
   return subpaths;
@@ -205,7 +302,10 @@ function traceToD(file, { dropFrame = true } = {}) {
   const svg = readFileSync(file, "utf8");
   const T = makeTransforms(svg);
   const ds = [...svg.matchAll(/<path[^>]*\bd="([^"]*)"/g)].map((m) => m[1]);
-  if (!ds.length) { console.error(`no <path> in ${file}`); process.exit(1); }
+  if (!ds.length) {
+    console.error(`no <path> in ${file}`);
+    process.exit(1);
+  }
   const subs = [];
   for (const d of ds) for (const sp of flattenD(d, T)) subs.push(sp);
   const kept = subs.filter((sp) => !(dropFrame && !keepFrame && sp.isFrame));
@@ -218,14 +318,19 @@ function traceToD(file, { dropFrame = true } = {}) {
 //     Returns a closed even-odd subpath painting a stone-thickness side-bevel.
 // ----------------------------------------------------------------------------
 function bandFromCenterline(points, halfWidth = 14, taperEnds = true) {
-  const left = [], right = [];
+  const left = [],
+    right = [];
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
     const a = points[Math.max(0, i - 1)];
     const b = points[Math.min(points.length - 1, i + 1)];
-    let dx = b[0] - a[0], dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
-    const nx = -dy, ny = dx;              // unit normal
+    let dx = b[0] - a[0],
+      dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len;
+    dy /= len;
+    const nx = -dy,
+      ny = dx; // unit normal
     let h = halfWidth;
     if (taperEnds) {
       if (i === 0 || i === points.length - 1) h = halfWidth * 0.5;
@@ -236,7 +341,8 @@ function bandFromCenterline(points, halfWidth = 14, taperEnds = true) {
   }
   const pts = [...left, ...right.reverse()];
   let d = "M " + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
-  for (let i = 1; i < pts.length; i++) d += " L " + pts[i][0].toFixed(1) + " " + pts[i][1].toFixed(1);
+  for (let i = 1; i < pts.length; i++)
+    d += " L " + pts[i][0].toFixed(1) + " " + pts[i][1].toFixed(1);
   return d + " Z";
 }
 
@@ -267,8 +373,13 @@ function minX(d) {
 // Pull a single eye path's d-string verbatim out of the canonical eyes.svg.
 function canonicalEye(eyesSvgFile, side) {
   const s = readFileSync(eyesSvgFile, "utf8");
-  const m = s.match(new RegExp(`id="mascot-eye-${side}-path"[^>]*\\bd="([^"]*)"`, "s"));
-  if (!m) { console.error(`canonical ${side} eye not found in ${eyesSvgFile}`); process.exit(1); }
+  const m = s.match(
+    new RegExp(`id="mascot-eye-${side}-path"[^>]*\\bd="([^"]*)"`, "s"),
+  );
+  if (!m) {
+    console.error(`canonical ${side} eye not found in ${eyesSvgFile}`);
+    process.exit(1);
+  }
   return m[1].trim();
 }
 
@@ -285,7 +396,8 @@ if (cfg.eyeLeftSvg && cfg.eyeRightSvg) {
   eyeRight = ellipse(...sorted[1]);
 } else {
   // (c) DEFAULT: the franchise eyes, copied verbatim from eyes.svg
-  const eyesSvg = cfg.eyesSvg ?? new URL("./eyes.svg", import.meta.url).pathname;
+  const eyesSvg =
+    cfg.eyesSvg ?? new URL("./eyes.svg", import.meta.url).pathname;
   eyeLeft = canonicalEye(eyesSvg, "left");
   eyeRight = canonicalEye(eyesSvg, "right");
 }
@@ -304,7 +416,7 @@ if (cfg.bevelSvg) {
   bevel = bandFromCenterline(
     cfg.bevelBand.centerline,
     cfg.bevelBand.halfWidth ?? 14,
-    cfg.bevelBand.taperEnds ?? true
+    cfg.bevelBand.taperEnds ?? true,
   );
 }
 
@@ -321,11 +433,13 @@ if (cfg.detailSvg) detail = traceToD(cfg.detailSvg);
 // ----------------------------------------------------------------------------
 // gradient stops:  "#hex" or "#hex@0.45"  (offset 0..1). Auto-spread if none.
 // ----------------------------------------------------------------------------
-const stops = cfg.gradient.map((s, idx, arr) => {
-  const [color, off] = s.split("@");
-  const offset = off !== undefined ? +off : idx / (arr.length - 1);
-  return `<stop offset="${offset}" stop-color="${color}"/>`;
-}).join("");
+const stops = cfg.gradient
+  .map((s, idx, arr) => {
+    const [color, off] = s.split("@");
+    const offset = off !== undefined ? +off : idx / (arr.length - 1);
+    return `<stop offset="${offset}" stop-color="${color}"/>`;
+  })
+  .join("");
 
 // ----------------------------------------------------------------------------
 // EMIT 1 — family-contract library (hidden, engine binds the 4 IDs)
@@ -383,5 +497,7 @@ if (cfg.out === "-") {
   writeFileSync(`${cfg.out}.svg`, lib);
   writeFileSync(`${cfg.out}.render.svg`, render);
   console.error(`wrote ${cfg.out}.svg  +  ${cfg.out}.render.svg`);
-  console.error(`  layers: outer+inner${bevel ? "+bevel" : ""}${detail ? " | detail" : ""} | eyes(L minX ${Math.round(minX(eyeLeft))}, R minX ${Math.round(minX(eyeRight))})`);
+  console.error(
+    `  layers: outer+inner${bevel ? "+bevel" : ""}${detail ? " | detail" : ""} | eyes(L minX ${Math.round(minX(eyeLeft))}, R minX ${Math.round(minX(eyeRight))})`,
+  );
 }

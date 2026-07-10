@@ -2,7 +2,7 @@
 
 **iconmakeit is the center of truth for the SoftStack mascot/icon family.** The
 gold-class original lives in TalkType (the `ghost`). This is where it becomes
-*reusable*: draw a PNG, get a family-consistent mascot icon.
+_reusable_: draw a PNG, get a family-consistent mascot icon.
 
 ## The one lesson
 
@@ -19,12 +19,12 @@ of code that already existed. `eyes.svg` exists to make that mistake impossible.
 
 ## Files
 
-| file | what it is |
-|---|---|
-| `eyes.svg` | **The canonical eyes** — gold ghost teardrop paths, copied verbatim from TalkType's `ghost-paths.svg` (only the id prefix changed `ghost-`→`mascot-`). The franchise constant. The single source. Don't redraw these. |
-| `make-icon.sh` | The machine. PNG in → mascot SVG out, with canonical eyes pasted + gradient applied. One command. |
-| `flatten-v2.mjs` | The assembler. Trace output → family-contract SVG. Default eyes = pasted from `eyes.svg`. Supports bevel + tinted detail layers. |
-| `png-to-mascot.md` | The trace recipe (magick floodfill → potrace) `make-icon.sh` automates. |
+| file               | what it is                                                                                                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eyes.svg`         | **The canonical eyes** — gold ghost teardrop paths, copied verbatim from TalkType's `ghost-paths.svg` (only the id prefix changed `ghost-`→`mascot-`). The franchise constant. The single source. Don't redraw these. |
+| `make-icon.sh`     | The machine. PNG in → mascot SVG out, with canonical eyes pasted + gradient applied. One command.                                                                                                                     |
+| `flatten-v2.mjs`   | The assembler. Trace output → family-contract SVG. Default eyes = pasted from `eyes.svg`. Supports bevel + tinted detail layers.                                                                                      |
+| `png-to-mascot.md` | The trace recipe (magick floodfill → potrace) `make-icon.sh` automates.                                                                                                                                               |
 
 ## Use it
 
@@ -36,6 +36,7 @@ tools/make-icon.sh ~/Desktop/myicon.png \
 ```
 
 Outputs into `src/lib/components/mascot/art/`:
+
 - `myicon.svg` — the character (background + body + **the canonical eyes**)
 - `myicon.render.svg` — gradient preview
 - `myicon.png` — 1024px render so you can eyeball it

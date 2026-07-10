@@ -289,7 +289,9 @@ export class Weightless {
         noteGain.disconnect();
         try {
           lastNode.disconnect();
-        } catch (e) {}
+        } catch {
+          /* already disconnected — fine */
+        }
       },
       (delay + duration + 0.2) * 1000,
     );

@@ -52,6 +52,7 @@ the friendly name `mycharacter` — no registration step needed.
 **Step 2 — verify the contract**
 
 Open `mycharacter.svg` and confirm:
+
 - `viewBox="0 0 1024 1024"`
 - `id="mascot-background"` is present
 - `id="mascot-body-path"` is present with `fill-rule="evenodd"`
@@ -149,6 +150,7 @@ defined in `src/lib/components/mascot/accessories.js`.
 ```
 
 **Coordinate reference** (1024 viewBox, art centered around 512,512):
+
 - Hats / head adornments: `y ≈ -40 to 240`, centered `x ≈ 512`
 - Over the eyes (patch/monocle): left eye sits around (430, 540), right around (600, 540)
 - Below the face (moustache/pipe): `y ≈ 600 to 720`
@@ -177,16 +179,21 @@ needs a full set of color stop keys for the gradient engine.
 export const iconThemes = {
   // ... existing themes ...
   mytheme: {
-    start: "#hex",    startBright: "#hex",
-    mid1:  "#hex",    mid1Bright:  "#hex",
-    mid2:  "#hex",    mid2Bright:  "#hex",
-    mid3:  "#hex",    mid3Bright:  "#hex",
-    end:   "#hex",    endBright:   "#hex",
-    glowPrimary:   "rgba(r,g,b,1)",
+    start: "#hex",
+    startBright: "#hex",
+    mid1: "#hex",
+    mid1Bright: "#hex",
+    mid2: "#hex",
+    mid2Bright: "#hex",
+    mid3: "#hex",
+    mid3Bright: "#hex",
+    end: "#hex",
+    endBright: "#hex",
+    glowPrimary: "rgba(r,g,b,1)",
     glowSecondary: "rgba(r,g,b,0.9)",
-    glowTertiary:  "rgba(r,g,b,0.8)",
-    shadowColor:          "rgba(r,g,b,0.3)",
-    shadowColorBright:    "rgba(r,g,b,0.4)",
+    glowTertiary: "rgba(r,g,b,0.8)",
+    shadowColor: "rgba(r,g,b,0.3)",
+    shadowColorBright: "rgba(r,g,b,0.4)",
     shadowColorBrightest: "rgba(r,g,b,0.5)",
   },
 };
@@ -214,14 +221,14 @@ starting point when minting the character.
 All component code uses Svelte 4 syntax. Do not introduce Svelte 5 runes
 (`$state`, `$derived`, `$props`, `$effect`, etc.).
 
-| Pattern | Correct |
-|---|---|
-| Component props | `export let propName = defaultValue;` |
-| Reactive statements | `$: derivedValue = someExpression;` |
-| Event handlers | `on:click={handler}` |
-| Event dispatch | `import { createEventDispatcher } from 'svelte';` |
-| Slots | `<slot />` |
-| Stores | `import { writable } from 'svelte/store';` |
+| Pattern             | Correct                                           |
+| ------------------- | ------------------------------------------------- |
+| Component props     | `export let propName = defaultValue;`             |
+| Reactive statements | `$: derivedValue = someExpression;`               |
+| Event handlers      | `on:click={handler}`                              |
+| Event dispatch      | `import { createEventDispatcher } from 'svelte';` |
+| Slots               | `<slot />`                                        |
+| Stores              | `import { writable } from 'svelte/store';`        |
 
 Keep components in PascalCase (`ControlPanel.svelte`). Keep functions in
 camelCase. Keep state mutation in named helper functions (see `iconState.js`

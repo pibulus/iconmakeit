@@ -246,23 +246,24 @@ User clicks "Copy SVG"  [free]
 All state mutations go through named helpers in `src/lib/iconState.js`. The
 panel reads and writes this store; the page reacts to it.
 
-| Field | Type | Meaning |
-|---|---|---|
-| `source` | `{name, dataUrl}` or null | Uploaded PNG (for thumbnail display) |
-| `contractSvg` | string | Family-contract SVG — set by shape engine (default), trace, or null for roster fallback |
-| `renderSvg` | string or null | Standalone gradient-baked SVG from /api/trace |
-| `character` | string | Engine fallback character name (used only when contractSvg is null) |
-| `shape` | object | Current generative shape params `{base, kind, roundness, squish, wonk}` |
-| `accessories` | string[] | Array of worn accessory names (stackable) |
-| `accessoryScale` | number | Uniform accessory size multiplier (0.6–1.6) |
-| `accessoryX` | number | Accessory group horizontal nudge (1024-space) |
-| `accessoryY` | number | Accessory group vertical nudge (1024-space) |
-| `accessoryRotate` | number | Accessory group rotation in degrees |
-| `theme` | string | Named palette from mascotThemes.js |
-| `customGradient` | string or null | Override gradient string `'#a,#b'`, Contributor perk |
-| `behavior` | object | Partial overrides on DEFAULT_BEHAVIOR (only nudged keys) |
+| Field             | Type                      | Meaning                                                                                 |
+| ----------------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| `source`          | `{name, dataUrl}` or null | Uploaded PNG (for thumbnail display)                                                    |
+| `contractSvg`     | string                    | Family-contract SVG — set by shape engine (default), trace, or null for roster fallback |
+| `renderSvg`       | string or null            | Standalone gradient-baked SVG from /api/trace                                           |
+| `character`       | string                    | Engine fallback character name (used only when contractSvg is null)                     |
+| `shape`           | object                    | Current generative shape params `{base, kind, roundness, squish, wonk}`                 |
+| `accessories`     | string[]                  | Array of worn accessory names (stackable)                                               |
+| `accessoryScale`  | number                    | Uniform accessory size multiplier (0.6–1.6)                                             |
+| `accessoryX`      | number                    | Accessory group horizontal nudge (1024-space)                                           |
+| `accessoryY`      | number                    | Accessory group vertical nudge (1024-space)                                             |
+| `accessoryRotate` | number                    | Accessory group rotation in degrees                                                     |
+| `theme`           | string                    | Named palette from mascotThemes.js                                                      |
+| `customGradient`  | string or null            | Override gradient string `'#a,#b'`, Contributor perk                                    |
+| `behavior`        | object                    | Partial overrides on DEFAULT_BEHAVIOR (only nudged keys)                                |
 
 The `stageCharacter` logic in `+page.svelte`:
+
 - If `contractSvg` is set (shape engine or traced PNG): register it as a blob
   URL under the synthetic key `__traced__` in the `CHARACTERS` map, then
   render that.
@@ -395,10 +396,10 @@ build a complete contract SVG without a fetch.
 The machine produces two SVG files per traced character; the shape engine
 produces only the contract (baked via `contractToRender()` for export).
 
-| Flavour | Where | What it contains | Use |
-|---|---|---|---|
-| **Contract SVG** | `<name>.svg` | Hidden library (`width=0 height=0 display:none`), four bound IDs, no inline gradient | Drop into mascot engine, copy to clipboard, sibling apps |
-| **Render SVG** | `<name>.render.svg` | Standalone 1024x1024, gradient baked as `<defs>`, cream bg rect, all layers visible | Rasterization with rsvg-convert, icon set export, preview PNG |
+| Flavour          | Where               | What it contains                                                                     | Use                                                           |
+| ---------------- | ------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| **Contract SVG** | `<name>.svg`        | Hidden library (`width=0 height=0 display:none`), four bound IDs, no inline gradient | Drop into mascot engine, copy to clipboard, sibling apps      |
+| **Render SVG**   | `<name>.render.svg` | Standalone 1024x1024, gradient baked as `<defs>`, cream bg rect, all layers visible  | Rasterization with rsvg-convert, icon set export, preview PNG |
 
 `contractToRender()` in `export.js` can bake a contract SVG into a render
 SVG client-side (for shape-generated icons that never go through `/api/trace`).
@@ -407,7 +408,7 @@ SVG client-side (for shape-generated icons that never go through `/api/trace`).
 
 ## API endpoints
 
-### POST /api/trace  [Contributor-gated in the UI]
+### POST /api/trace [Contributor-gated in the UI]
 
 ```
 multipart/form-data
@@ -425,7 +426,7 @@ Inputs are sanitized (name: slug 48 chars, grad: validated stop regex,
 ink: hex regex). Temp dir cleaned up in finally block.
 ```
 
-### POST /api/export  [Contributor-gated in the UI]
+### POST /api/export [Contributor-gated in the UI]
 
 ```
 application/json  (or multipart/form-data)
@@ -500,6 +501,67 @@ store). Three features check this store before acting:
 
 The ContributorModal handles the gate UI; the page wires it to the
 `requireContributor` event.
+
+---
+
+## Layer 4: The soul (`src/lib/soul/`) — alive mode
+
+The designed icon can WAKE UP. The soul is a pure-JS brain (ported from
+glitchpet) that drives the same iconState/Mascot the editor renders — it
+renders nothing itself. `soul.js` is the controller (wake/sleep/tick);
+every other module is a focused organ:
+
+```
+senses.js      — moon/time/heat + the Hebbian feature vector
+worldSense.js  — REAL world feeds: city (from the IANA timezone, no GPS),
+                 weather (open-meteo, keyless), battery, network, dark-mode,
+                 wikipedia on-this-day. All free/ethical/permissionless.
+memory.js      — Hebbian tendencies ("my human visits when it rains")
+diary.js       — episodic MOMENTS ("the day you first woke up"), capped 30
+statSheet.js   — the standing soul: interest + leanings + arbitrary TASTES
+                 (fav colour/food, a small fear, a lucky number), all rolled
+                 at birth with real extremity; drifts hourly; reroll = reincarnation
+fascination.js — the DAILY dice: a fresh obsession per calendar day
+userProfile.js — the dossier on the human (askUser slots; starsign unlocks
+                 the horoscope register)
+traits.js      — RimWorld costume traits (accessory/shape/eyes → voice)
+register.js    — the utterance dice: banter/noticing/profound/goofy/
+                 interestFact/horoscope/askUser, weighted by soul+mood+world
+voice.js       — layered prompt assembly + reason-first protocol → OpenRouter
+                 (server proxy /api/soul, BYO key, or kaomoji offline)
+mood.js        — the 6-axis mood vector from body stats
+colourEngine.js— identity gradient + mood tint + IMPULSE flashes (poke blush,
+                 tasting fed images) + saturation posture + glitch snaps
+soulThemeEngine.js — writes the soul's colours onto the live theme's stops
+creatureFx.js  — bounce spring + floater ring + thinking dots
+presence.js    — "right here, right now" block (time/gap/moon + world bits)
+SoulStage.svelte / SoulBubble.svelte — the UI shells (controls / bubble)
+```
+
+Reversibility contract: wake() snapshots the user's design; sleep() restores
+it exactly. Alive mode never costs the look they dialed in.
+
+---
+
+## Layer 5: Hatched pets (`/pet/<id>`) — the hosted-PWA export
+
+buttonspa's pattern: **the URL is the storage.** `petCodec.js` encodes the
+whole design (shape params, accessories, placement, theme, behavior) into a
+URL-safe base64 id and sanitizes it hard on decode (clamped numbers,
+whitelisted names — the id is untrusted input). Three routes regenerate
+everything from it per-request, no database:
+
+```
+pet/[id]/+page.svelte                  — the standalone always-alive pet page
+pet/[id]/manifest.webmanifest/+server  — per-pet manifest (scope = this pet →
+                                         every hatch is a distinct installable app)
+pet/[id]/icon-[size].png/+server       — icons rendered live: buildShapeContract
+                                         → contractToRender (accessories baked via
+                                         shapeBBox anchors) → rsvg-convert
+```
+
+The Hatch button (Export step) + HatchModal (link + QR) live in the studio.
+Shape-engine mascots only — traced PNGs are too big for a URL.
 
 ---
 

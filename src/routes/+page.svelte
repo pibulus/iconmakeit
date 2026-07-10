@@ -154,6 +154,7 @@
   let stageAnchors = null;
   $: if (browser && defsEl && contractSvg) measureAnchors(contractSvg);
   $: if (browser && !contractSvg) stageAnchors = null; // roster art → engine defaults
+  // eslint-disable-next-line no-unused-vars -- `sig` exists purely so the `$:` above re-runs per contract change
   async function measureAnchors(sig) {
     await tick(); // let the {#key}'d defs svg re-render first
     try {
@@ -201,7 +202,7 @@
     );
   }
 
-  async function handleDownload(e) {
+  async function handleDownload() {
     // Downloading the full PNG icon set is a Contributor perk (it's the "ship it"
     // payoff + costs real server CPU to rasterize). Nudge to the modal if not.
     if (!$isSupporter) {
@@ -249,7 +250,9 @@
 
 <svelte:head>
   <title>iconmakeit — make a little guy, ship a whole icon set</title>
-  <!-- Structured data: richer search results / app listing -->
+  <!-- Structured data: richer search results / app listing.
+       Safe {@html}: the payload is JSON.stringify of app-authored literals —
+       no user input reaches it. -->
   {@html `<script type="application/ld+json">${JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebApplication",
@@ -275,11 +278,14 @@
       },
     ],
     author: { "@type": "Person", name: "Pablo Alvarado" },
+    // eslint-disable-next-line no-useless-escape -- the \/ keeps the Svelte parser from seeing a real closing script tag
   })}<\/script>`}
 </svelte:head>
 
 <!-- Inline contract defs for custom art (shape/trace/template) — the Mascot's
-     <use href="#mascot-*"> resolves against these same-document, no blob URLs. -->
+     <use href="#mascot-*"> resolves against these same-document, no blob URLs.
+     Safe {@html}: contractSvg comes from our own shape engine or the trace
+     pipeline (potrace output assembled server-side), never raw user markup. -->
 {#if contractInner}
   {#key contractSvg}
     <svg
