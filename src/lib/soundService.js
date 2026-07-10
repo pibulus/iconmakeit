@@ -33,23 +33,60 @@ const CUES = {
   // accessory ON — rising two-note pop
   on: {
     cooldownMs: 30,
-    variants: [[
-      { frequency: 587.33, duration: 0.05, gain: 0.024, voice: "tap" },
-      { frequency: 880, duration: 0.06, gain: 0.026, voice: "tap", offset: 0.03 },
-    ]],
+    variants: [
+      [
+        { frequency: 587.33, duration: 0.05, gain: 0.024, voice: "tap" },
+        {
+          frequency: 880,
+          duration: 0.06,
+          gain: 0.026,
+          voice: "tap",
+          offset: 0.03,
+        },
+      ],
+    ],
   },
   // accessory OFF — falling two-note pop
   off: {
     cooldownMs: 30,
-    variants: [[
-      { frequency: 660, duration: 0.05, gain: 0.022, voice: "tap" },
-      { frequency: 440, duration: 0.06, gain: 0.022, voice: "tap", offset: 0.03 },
-    ]],
+    variants: [
+      [
+        { frequency: 660, duration: 0.05, gain: 0.022, voice: "tap" },
+        {
+          frequency: 440,
+          duration: 0.06,
+          gain: 0.022,
+          voice: "tap",
+          offset: 0.03,
+        },
+      ],
+    ],
   },
   // slider release — soft low tick
   tick: {
     cooldownMs: 40,
-    variants: [[{ frequency: 392, duration: 0.035, gain: 0.018, voice: "tap" }]],
+    variants: [
+      [{ frequency: 392, duration: 0.035, gain: 0.018, voice: "tap" }],
+    ],
+  },
+  // poking the mascot — a soft squishy knock, pitched by which side you poked
+  // (left ear lower, right ear higher, like squeezing a jelly). detuneCents
+  // gives every poke its own micro-pitch so spam never sounds mechanical.
+  boopL: {
+    cooldownMs: 50,
+    detuneCents: 40,
+    variants: [
+      [{ frequency: 340, duration: 0.09, gain: 0.032, voice: "knock" }],
+      [{ frequency: 310, duration: 0.1, gain: 0.03, voice: "knock" }],
+    ],
+  },
+  boopR: {
+    cooldownMs: 50,
+    detuneCents: 40,
+    variants: [
+      [{ frequency: 420, duration: 0.09, gain: 0.032, voice: "knock" }],
+      [{ frequency: 460, duration: 0.1, gain: 0.03, voice: "knock" }],
+    ],
   },
 };
 

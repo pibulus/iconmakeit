@@ -192,9 +192,31 @@ function lookContext() {
 // so the mascot's motion still reads the mood; the page's behavior binding does
 // the rest. (The old theme/customGradient writes are gone: that was the bug that
 // stomped the user's chosen colours.)
+// Eyelid POSTURE per mood — a slow scaleY on the eyes group (CSS var read by
+// mascot-animations.css). Not a blink: sleepy = heavy half-lids, feral = wide.
+const MOOD_LID = {
+  sleepy: 0.55,
+  sulking: 0.72,
+  dizzy: 0.8,
+  hungry: 0.9,
+  content: 1,
+  needy: 1.02,
+  glitching: 1.05,
+  gleeful: 1.08,
+  feral: 1.12,
+};
+
 function applyMoodLook(mood) {
   const look = SOUL.moodLook[mood.name] || SOUL.moodLook.content;
   patchState({ behavior: { ...look.behavior } });
+  try {
+    document.documentElement.style.setProperty(
+      "--mascot-lid",
+      String(MOOD_LID[mood.name] ?? 1),
+    );
+  } catch {
+    /* SSR/no DOM — fine */
+  }
 }
 
 // —— one speech path for everything — model-driven, floats around the body ——
@@ -460,6 +482,11 @@ export function sleep() {
   alive.set(false);
   moodStore.set(null);
   speechStore.set(null);
+  try {
+    document.documentElement.style.removeProperty("--mascot-lid"); // lids back to neutral
+  } catch {
+    /* ignore */
+  }
 
   // restore the design exactly as the user left it. (We tint the user's own theme
   // live rather than switching themes, so there's no theme to switch back — but

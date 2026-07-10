@@ -22,6 +22,7 @@
   import { paletteFromStops } from "$lib/mascotThemes";
   import { buildShapeContract } from "$lib/shapeEngine.js";
   import { patchState } from "$lib/iconState.js";
+  import { play } from "$lib/soundService.js";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
   import { alive, wake, sleep, pokeSoul, feedSoul, tellSoul, moodStore } from "$lib/soul/soul.js";
 
@@ -137,8 +138,8 @@
           accessoryRotate={cfg.placement.accessoryRotate}
           behavior={cfg.behavior}
           ariaLabel={cfg.name || "your pet"}
-          on:activate={() => {
-            mascot?.pulse();
+          on:activate={(e) => {
+            play(e.detail?.side === "left" ? "boopL" : "boopR");
             pokeSoul();
           }}
         />

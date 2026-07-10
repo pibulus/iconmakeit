@@ -65,6 +65,7 @@
 	const mascotInstanceId = Symbol('mascot-instance');
 	let mascotSvg;
 	let spinPivotElement;
+	let wobbleGroupElement;
 	let leftEye;
 	let rightEye;
 	let backgroundElement;
@@ -203,10 +204,14 @@
 
 	// Public methods to expose animation controls
 	export function pulse() {
-		// Add subtle pulse animation
-		if (mascotSvg) {
-			// Pass duration from config
-			animationService.applyPulseEffect(mascotSvg, PULSE_CONFIG.DURATION);
+		// Squash-and-recover heartbeat. Applied to the wobble GROUP, not the
+		// button/svg — their class attributes are reactive template strings, so
+		// Svelte rewrites them on any state tick and silently wipes externally
+		// added classes (the bug that made pulse() a no-op for months). The
+		// group's class is static, and the wobble runs on the pivot above it,
+		// so squish + lean compose instead of fighting.
+		if (wobbleGroupElement) {
+			animationService.applyPulseEffect(wobbleGroupElement, PULSE_CONFIG.DURATION);
 		}
 	}
 
@@ -228,12 +233,35 @@
 		blinkService.reactToTranscript({ leftEye, rightEye }, intensity);
 	}
 
-	// Handle click on the mascot — app-neutral: emit an `activate` event.
-	function handleClick() {
-		if (interactive) {
-			dispatch('activate');
-			// Wobble is driven by the `active` state change the app makes in response.
+	// Handle click on the mascot — app-neutral: emit an `activate` event, and
+	// give an immediate DIRECTIONAL squish (poke his left side, he leans right)
+	// so every poke lands with jelly physics even before the app responds.
+	// `side` rides the event detail so the app can pitch a boop to match.
+	function handleClick(e) {
+		if (!interactive) return;
+		let side = Math.random() < 0.5 ? 'left' : 'right';
+		if (e && typeof e.clientX === 'number' && mascotSvg) {
+			const r = mascotSvg.getBoundingClientRect();
+			side = e.clientX < r.left + r.width / 2 ? 'left' : 'right';
 		}
+		squishFrom(side);
+		pulse();
+		dispatch('activate', { side });
+	}
+
+	// Poked-from-a-side lean: reuse the existing wobble keyframes, away from
+	// the poke (poked on the left → tips right). Class-swap so rapid pokes
+	// restart the animation instead of ignoring it.
+	let squishTimer;
+	function squishFrom(side) {
+		const el = spinPivotElement;
+		if (!el) return;
+		const cls = side === 'left' ? 'wobble-right' : 'wobble-left';
+		el.classList.remove('wobble-left', 'wobble-right');
+		forceReflow(el); // restart the keyframe on rapid pokes
+		el.classList.add(cls);
+		clearTimeout(squishTimer);
+		squishTimer = setTimeout(() => el.classList.remove(cls), 450);
 	}
 
 	// Setup on mount with simplified initialization sequence
@@ -365,16 +393,16 @@
       {$mascotState.current === ANIMATION_STATES.WAKING_UP ? CSS_CLASSES.WAKING_UP : ''}
       {!interactive ? 'mascot-non-clickable' : ''}"
 	style="width: {width}; height: {height}; opacity: {opacity}; transform: scale({scale}); {personalityStyle}"
-	on:click={() => {
+	on:click={(e) => {
 		if (interactive) {
-			handleClick();
+			handleClick(e);
 			handleUserInteraction();
 		}
 	}}
 	on:keydown={(e) => {
 		if (interactive && (e.key === 'Enter' || e.key === ' ')) {
 			e.preventDefault();
-			handleClick();
+			handleClick(e);
 		}
 	}}
 	aria-label={mascotLabel}
@@ -404,6 +432,7 @@
 
 			<g bind:this={spinPivotElement} class="mascot-spin-pivot">
 				<g
+					bind:this={wobbleGroupElement}
 					class="mascot-wobble-group"
 					use:initialMascotAnimation={fullyReady && $mascotState.isFirstVisit
 						? { blinkService, leftEye, rightEye, debug, oneTimeOnly: true }

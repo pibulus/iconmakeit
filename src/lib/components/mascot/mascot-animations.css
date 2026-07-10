@@ -567,26 +567,100 @@
 }
 
 /* Pulse — the poke feedback (applied by Mascot.pulse() as CSS_CLASSES.PULSE).
-   A quick squash-and-recover heartbeat; duration matches PULSE_CONFIG. */
+   A quick squash-and-recover heartbeat with a gradient glint at max squash;
+   duration matches PULSE_CONFIG. Squash pivots at the BASE (jelly, not balloon). */
 .mascot-pulse {
   animation: mascot-pulse-beat 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+  transform-box: fill-box; /* SVG <g>: origin relative to his own bbox */
+  transform-origin: center bottom; /* jelly pinned at the base, not a balloon */
 }
 @keyframes mascot-pulse-beat {
   0% {
     transform: scale(1);
+    filter: brightness(1);
   }
   30% {
     transform: scale(1.06, 0.94);
+    filter: brightness(1.07);
   }
   60% {
     transform: scale(0.97, 1.04);
+    filter: brightness(1.02);
   }
   100% {
     transform: scale(1);
+    filter: brightness(1);
   }
 }
+
+/* SECONDARY MOTION — the hat is not welded on. It lags a beat behind the
+   body on pokes and wobbles (tiny counter-rotate + lift, slightly delayed),
+   which is 90% of what makes the squish read as physical. Pure CSS piggyback
+   on the classes the poke already applies. */
+.mascot-pulse .mascot-accessory {
+  animation: hat-lag-pulse 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 1 60ms;
+  transform-box: fill-box;
+  transform-origin: center 80%;
+}
+@keyframes hat-lag-pulse {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(14px) rotate(0.6deg);
+  }
+  62% {
+    transform: translateY(-10px) rotate(-0.8deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+.mascot-spin-pivot.wobble-left .mascot-accessory {
+  animation: hat-lag-sway-l 420ms ease-out 1 50ms;
+  transform-box: fill-box;
+  transform-origin: center 80%;
+}
+.mascot-spin-pivot.wobble-right .mascot-accessory {
+  animation: hat-lag-sway-r 420ms ease-out 1 50ms;
+  transform-box: fill-box;
+  transform-origin: center 80%;
+}
+@keyframes hat-lag-sway-l {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+@keyframes hat-lag-sway-r {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-2.4deg);
+  }
+}
+
+/* MOOD EYELIDS — the soul sets --mascot-lid on :root (sleepy ≈ 0.55 droop,
+   feral ≈ 1.1 wide). Applied to the eyes GROUP so the blink service's inline
+   transforms on the individual eyes compose on top untouched. Eased slowly —
+   a lid posture, not a blink. */
+.mascot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(var(--mascot-lid, 1));
+  transition: transform 900ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mascot-pulse {
+  .mascot-pulse,
+  .mascot-pulse .mascot-accessory,
+  .mascot-spin-pivot.wobble-left .mascot-accessory,
+  .mascot-spin-pivot.wobble-right .mascot-accessory {
     animation: none;
   }
 }

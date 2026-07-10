@@ -147,6 +147,18 @@
   // --- stage state pulled from the store -------------------------------------
   $: contractSvg = $iconState.contractSvg;
   $: accessories = $iconState.accessories;
+
+  // Dressing him up gets a reaction even in design mode — a startled blink
+  // burst + a little squash when a new accessory lands. (The soul reacts with
+  // words when alive; this is the body's reflex either way.)
+  let prevAccCount = 0;
+  $: if (browser && accessories) {
+    if (accessories.length > prevAccCount) {
+      mascot?.react?.(1);
+      mascot?.pulse?.();
+    }
+    prevAccCount = accessories.length;
+  }
   $: accessoryScale = $iconState.accessoryScale;
   $: engineTheme = $iconState.theme;
 
@@ -350,8 +362,8 @@
               accessoryRotate={$iconState.accessoryRotate}
               behavior={$iconState.behavior}
               ariaLabel="Your mascot"
-              on:activate={() => {
-                mascot?.pulse();
+              on:activate={(e) => {
+                play(e.detail?.side === "left" ? "boopL" : "boopR");
                 pokeSoul();
               }}
             />
