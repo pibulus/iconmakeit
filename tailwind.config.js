@@ -1,7 +1,6 @@
 // tailwind.config.js
 import forms from "@tailwindcss/forms";
 import typography from "@tailwindcss/typography";
-import daisyui from "daisyui";
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -31,23 +30,5 @@ export default {
       },
     },
   },
-  plugins: [typography, forms, daisyui],
-  daisyui: {
-    themes: [
-      {
-        iconmakeit: {
-          primary: "#9333ea",
-          secondary: "#f472b6",
-          accent: "#c026d3",
-          neutral: "#2a2233",
-          "base-100": "#ffffff",
-          info: "#3ABFF8",
-          success: "#36D399",
-          warning: "#FBBD23",
-          error: "#F87272",
-        },
-      },
-      "light",
-    ],
-  },
+  plugins: [typography, forms],
 };

@@ -105,7 +105,7 @@
   .qr {
     border: var(--border-chip) solid var(--color-ink);
     border-radius: var(--radius-lg);
-    background: #fff;
+    background: var(--color-white);
   }
   .linkrow {
     display: flex;
