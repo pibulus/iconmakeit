@@ -1,8 +1,7 @@
 <script>
   /**
    * AppSuffix — the ".app" label tag beside the product name.
-   * Reads the current theme from the <html data-theme> attribute so it recolors
-   * with the app's theme (Phase C). Self-contained: no store import.
+   * Self-contained: no store import.
    */
   export let color = "inherit";
   export let size = "35%";
@@ -58,20 +57,6 @@
       var(--color-purple, #7c5cdb),
       var(--color-pink, #c969a8)
     );
-  }
-
-  /* Theme-specific gradients (data-theme on <html>) */
-  :global(html[data-theme="warm"]) .app-text {
-    background-image: linear-gradient(to bottom right, #ff8159, #ffb86b);
-  }
-  :global(html[data-theme="cool"]) .app-text {
-    background-image: linear-gradient(to bottom right, #22d3ed, #4ade80);
-  }
-  :global(html[data-theme="vibrant"]) .app-text {
-    background-image: linear-gradient(to bottom right, #9333ea, #f472b6);
-  }
-  :global(html[data-theme="minimal"]) .app-text {
-    background-image: linear-gradient(to bottom right, #6b6b6b, #9b9b9b);
   }
 
   .app-suffix:hover .app-text {

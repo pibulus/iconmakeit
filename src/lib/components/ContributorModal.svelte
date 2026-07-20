@@ -1,7 +1,8 @@
 <script>
   // iconmakeit Contributor modal — $9/year, soft 1-year. Self-contained dialog in
-  // iconmakeit's pastel neo-toybrut style. Mirrors the family supporter modals.
-  import { createEventDispatcher, tick } from "svelte";
+  // iconmakeit's pastel neo-toybrut style. Mirrors the family supporter modals
+  // (shared Modal shell).
+  import Modal from "./Modal.svelte";
   import {
     isSupporter,
     setSupporter,
@@ -12,36 +13,10 @@
   } from "$lib/supporterService.js";
 
   export let open = false;
-  const dispatch = createEventDispatcher();
 
   let code = "";
   let codeMsg = "";
   let codeOk = false;
-
-  function close() {
-    dispatch("close");
-  }
-
-  // Focus management: move focus into the dialog on open, restore it on close,
-  // and close on Escape from anywhere (the backdrop alone never holds focus).
-  let dialogEl;
-  let lastFocused = null;
-  $: if (open) onOpen();
-  async function onOpen() {
-    lastFocused = typeof document !== "undefined" ? document.activeElement : null;
-    await tick();
-    dialogEl?.focus();
-  }
-  function requestClose() {
-    if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
-    close();
-  }
-  function onKeydown(e) {
-    if (open && e.key === "Escape") {
-      e.preventDefault();
-      requestClose();
-    }
-  }
 
   function tryCode() {
     codeOk = redeemCode(code.trim());
@@ -56,134 +31,63 @@
   }
 </script>
 
-<svelte:window on:keydown={onKeydown} />
+<Modal {open} labelledby="contrib-title" maxWidth="26rem" scrollable on:close>
+  <div class="mark" aria-hidden="true">💜</div>
 
-{#if open}
-  <div
-    class="backdrop"
-    role="button"
-    tabindex="-1"
-    aria-label="Close"
-    on:click={requestClose}
-    on:keydown={onKeydown}
-  ></div>
+  {#if $isSupporter}
+    <h2 id="contrib-title" class="title">You're a Contributor</h2>
+    <p class="thanks">Thank you! Every export, every drawing, every wild combo is yours. 💜</p>
+    <button class="ghost" on:click={() => setSupporter(false)}>(dev) turn off</button>
+  {:else}
+    <p class="eyebrow">Contributor</p>
+    <h2 id="contrib-title" class="title">Ship the whole set</h2>
+    <p class="pitch">
+      iconmakeit is free to play. Contributors chip in to keep it ad-free &amp;
+      tracking-free — and unlock the power tools.
+    </p>
 
-  <div
-    class="im-modal"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="contrib-title"
-    tabindex="-1"
-    bind:this={dialogEl}
-  >
-    <button type="button" class="close" on:click={requestClose} aria-label="Close">×</button>
+    <div class="price">
+      <span class="amount">{PRICING.displayPrice}</span>
+      <span class="per">/year · no subscription</span>
+    </div>
 
-    <div class="mark" aria-hidden="true">💜</div>
+    <ul class="perks">
+      {#each CONTRIBUTOR_PERKS as perk}
+        <li>{perk}</li>
+      {/each}
+    </ul>
 
-    {#if $isSupporter}
-      <h2 id="contrib-title" class="title">You're a Contributor</h2>
-      <p class="thanks">Thank you! Every export, every drawing, every wild combo is yours. 💜</p>
-      <button class="ghost" on:click={() => setSupporter(false)}>(dev) turn off</button>
-    {:else}
-      <p class="eyebrow">Contributor</p>
-      <h2 id="contrib-title" class="title">Ship the whole set</h2>
-      <p class="pitch">
-        iconmakeit is free to play. Contributors chip in to keep it ad-free &amp;
-        tracking-free — and unlock the power tools.
-      </p>
+    <button class="cta" on:click={startCheckout}>
+      Become a Contributor — {PRICING.displayPrice}/year
+    </button>
 
-      <div class="price">
-        <span class="amount">{PRICING.displayPrice}</span>
-        <span class="per">/year · no subscription</span>
+    <div class="code">
+      <label for="contrib-code">Have a contributor code?</label>
+      <div class="code-row">
+        <input
+          id="contrib-code"
+          type="text"
+          bind:value={code}
+          placeholder="words-go-here"
+          autocomplete="one-time-code"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          on:keydown={(e) => e.key === "Enter" && tryCode()}
+        />
+        <button class="redeem" on:click={tryCode} disabled={!code.trim()}>Redeem</button>
       </div>
+      {#if codeMsg}<p class="code-msg" class:ok={codeOk}>{codeMsg}</p>{/if}
+      <p class="hint">Codes are for gifts and your other devices.</p>
+    </div>
 
-      <ul class="perks">
-        {#each CONTRIBUTOR_PERKS as perk}
-          <li>{perk}</li>
-        {/each}
-      </ul>
+    <button class="ghost" on:click={() => setSupporter(true)}>(dev) simulate</button>
+  {/if}
 
-      <button class="cta" on:click={startCheckout}>
-        Become a Contributor — {PRICING.displayPrice}/year
-      </button>
-
-      <div class="code">
-        <label for="contrib-code">Have a contributor code?</label>
-        <div class="code-row">
-          <input
-            id="contrib-code"
-            type="text"
-            bind:value={code}
-            placeholder="words-go-here"
-            autocomplete="one-time-code"
-            autocapitalize="none"
-            autocorrect="off"
-            spellcheck="false"
-            on:keydown={(e) => e.key === "Enter" && tryCode()}
-          />
-          <button class="redeem" on:click={tryCode} disabled={!code.trim()}>Redeem</button>
-        </div>
-        {#if codeMsg}<p class="code-msg" class:ok={codeOk}>{codeMsg}</p>{/if}
-        <p class="hint">Codes are for gifts and your other devices.</p>
-      </div>
-
-      <button class="ghost" on:click={() => setSupporter(true)}>(dev) simulate</button>
-    {/if}
-
-    <p class="fine">{FREE_BLURB}</p>
-  </div>
-{/if}
+  <p class="fine">{FREE_BLURB}</p>
+</Modal>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    background: rgba(43, 36, 64, 0.4);
-    backdrop-filter: blur(4px);
-    border: none;
-  }
-  .im-modal {
-    position: fixed;
-    z-index: 1001;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: min(92vw, 26rem);
-    max-height: 88dvh;
-    overflow-y: auto;
-    background: linear-gradient(150deg, #ffffff, var(--color-lavender-pale, #f1edfa));
-    border: 3px solid var(--color-ink, #2b2440);
-    border-radius: var(--radius-2xl, 24px);
-    box-shadow: 8px 8px 0 rgba(43, 36, 64, 0.18);
-    padding: var(--sp-5, 24px);
-    text-align: center;
-    opacity: 1;
-    animation: pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-  /* Dialog is focused programmatically for SR/keyboard users — no visible ring
-     on the container itself (its children draw their own focus states). */
-  .im-modal:focus,
-  .im-modal:focus-visible {
-    outline: none;
-  }
-  .close {
-    position: absolute;
-    top: 12px;
-    right: 14px;
-    width: 36px;
-    height: 36px;
-    border: none;
-    border-radius: 999px;
-    background: rgba(43, 36, 64, 0.06);
-    color: var(--color-ink-muted, #6a6080);
-    font-size: 1.4rem;
-    line-height: 1;
-    cursor: pointer;
-  }
-  .close:hover {
-    background: var(--color-purple-soft, rgba(124, 92, 219, 0.12));
-  }
   .mark {
     font-size: 2rem;
   }
@@ -349,20 +253,7 @@
     font-size: 0.72rem;
     color: var(--color-ink-faint, #9a90ad);
   }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: translate(-50%, -46%) scale(0.96);
-    }
-    to {
-      opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .im-modal {
-      animation: none;
-    }
     .cta:hover,
     .cta:active {
       transform: none;
