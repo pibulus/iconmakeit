@@ -75,7 +75,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    background: linear-gradient(150deg, #ffffff, var(--color-lavender-pale, #f1edfa));
+    background: linear-gradient(150deg, var(--color-white, #fffef7), var(--color-lavender-pale, #f1edfa));
     border: 3px solid var(--color-ink, #2b2440);
     border-radius: var(--radius-2xl, 24px);
     box-shadow: 8px 8px 0 rgba(43, 36, 64, 0.18);

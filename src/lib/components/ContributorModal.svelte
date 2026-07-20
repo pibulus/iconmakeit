@@ -158,7 +158,7 @@
     border-radius: var(--radius-full, 999px);
     border: 3px solid var(--color-ink, #2b2440);
     background: linear-gradient(135deg, var(--color-purple, #7c5cdb), var(--color-pink, #c969a8));
-    color: #fff;
+    color: var(--color-white, #fffef7);
     font-weight: 900;
     font-size: 0.95rem;
     cursor: pointer;
@@ -196,7 +196,7 @@
     border-radius: var(--radius-lg, 16px);
     padding: 0.5rem 0.7rem;
     font-size: 0.9rem;
-    background: #fff;
+    background: var(--color-white, #fffef7);
   }
   .code-row input:focus {
     outline: none;

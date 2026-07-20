@@ -238,8 +238,8 @@
     pointer-events: none;
     will-change: transform, opacity;
     text-shadow:
-      0 1px 0 var(--ds-bg, #fff),
-      0 0 4px var(--ds-bg, #fff);
+      0 1px 0 var(--ds-bg, #f6f2fc),
+      0 0 4px var(--ds-bg, #f6f2fc);
     animation: floatlife var(--life, 2000ms) ease-out forwards;
   }
   .flayer :global(.float.emote) {

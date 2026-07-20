@@ -712,7 +712,7 @@
     border: 2px solid var(--color-ink, #2b2440);
     border-radius: var(--radius-md, 12px);
     padding: 2px;
-    background: #fff;
+    background: var(--color-white, #fffef7);
     cursor: pointer;
   }
   .arrow {

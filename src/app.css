@@ -25,9 +25,9 @@
   --color-ink-muted: #6a6080;
   --color-ink-faint: #9a90ad;
   --color-ink-ghost: #b3aac4;
-  --color-white: #ffffff;
-  --color-white-glass: rgba(255, 255, 255, 0.62);
-  --color-white-solid: rgba(255, 255, 255, 0.94);
+  --color-white: #fffef7; /* warm near-white — never absolute #fff */
+  --color-white-glass: rgba(255, 254, 247, 0.62);
+  --color-white-solid: rgba(255, 254, 247, 0.94);
   --color-success: #2f8f5b;
   --color-error: #c2544f;
   --color-pink-dark: #8a4a73; /* readable orchid for text */
