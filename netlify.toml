@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+  publish = "build"
+
+# DEPLOY_TARGET=netlify is REQUIRED and is set on the Netlify site, not here —
+# svelte.config.js falls through to adapterNode without it (the Pi/EliteDesk
+# path), which builds a Node server instead of the static + functions output
+# this publish dir expects. Same arrangement as daysay, talktype and ziplist.
