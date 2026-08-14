@@ -53,19 +53,43 @@ export function createCreatureFx({
     // a tiny squash kick on the way is read from |vy| in the tick
   }
 
+  // 30fps is plenty for an ambient shimmer + a settling spring, and halves
+  // the per-frame style work (quarters it on 120Hz ProMotion). colour.frame()
+  // is dt-based so the hue-flow speed is unchanged; the spring runs two
+  // substeps per tick so its 60fps-tuned constants keep the same feel.
+  const FRAME_MS = 1000 / 30;
+  let lastFrame = 0;
+  let wasSettled = false;
+
   function tick(now) {
     if (!running) return;
-    // drive the colour engine's eased blend + hue-flow every frame (the only
-    // per-frame customGradient write; null-safe; dies with this loop on sleep)
-    colour?.frame(typeof now === "number" ? now : performance.now());
-    // gravity + floor bounce (springy, loses energy each bounce)
-    vy += 0.9;
-    py += vy;
-    if (py > 0) {
-      py = 0;
-      vy *= -0.55; // bounce back up at 55% — a couple of settling hops
-      if (Math.abs(vy) < 0.6) vy = 0;
+    raf = requestAnimationFrame(tick);
+    const t = typeof now === "number" ? now : performance.now();
+    if (t - lastFrame < FRAME_MS - 1) return;
+    lastFrame = t;
+
+    // drive the colour engine's eased blend + hue-flow (the only recurring
+    // customGradient write; null-safe; dies with this loop on sleep)
+    colour?.frame(t);
+
+    // gravity + floor bounce (springy, loses energy each bounce) — two
+    // substeps per rendered tick
+    for (let i = 0; i < 2; i++) {
+      vy += 0.9;
+      py += vy;
+      if (py > 0) {
+        py = 0;
+        vy *= -0.55; // bounce back up at 55% — a couple of settling hops
+        if (Math.abs(vy) < 0.6) vy = 0;
+      }
     }
+
+    // At rest, don't rewrite the same transform every tick — one final write
+    // when the spring settles, then nothing until the next poke.
+    const settled = py === 0 && vy === 0;
+    if (settled && wasSettled) return;
+    wasSettled = settled;
+
     // squash/stretch from velocity: moving fast = taller + thinner
     const stretch = Math.max(-0.12, Math.min(0.16, -vy * 0.018));
     const sy = 1 + stretch;
@@ -78,7 +102,6 @@ export function createCreatureFx({
       // declaration is silently rejected.)
       el.style.transform = `translateY(${py.toFixed(2)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
     }
-    raf = requestAnimationFrame(tick);
   }
   raf = requestAnimationFrame(tick); // start unconditionally; reads el live
 
