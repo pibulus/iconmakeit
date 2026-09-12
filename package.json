@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "vite dev --port 3003 --host",
+    "prebuild": "node scripts/stamp-version.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",

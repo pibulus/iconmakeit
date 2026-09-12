@@ -6,3 +6,10 @@
 # svelte.config.js falls through to adapterNode without it (the Pi/EliteDesk
 # path), which builds a Node server instead of the static + functions output
 # this publish dir expects. Same arrangement as daysay, talktype and ziplist.
+
+# The deploy stamp must never be cached, or `fleet-check --deployed` reads a
+# ghost and reports a stale site as current — the exact failure it detects.
+[[headers]]
+  for = "/version.json"
+  [headers.values]
+    Cache-Control = "no-store, max-age=0"

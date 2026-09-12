@@ -33,3 +33,6 @@ npm-debug.log*
 
 # Scaffold stub assets (kept locally, not committed)
 _stub_assets/
+
+# Generated at build time by scripts/stamp-version.mjs
+static/version.json
