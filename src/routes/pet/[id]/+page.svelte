@@ -108,6 +108,7 @@
 
 <svelte:head>
   <title>{cfg.name || "little guy"} — glitch pet</title>
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="description" content="a tiny alive icon, made with iconmakeit" />
   <link rel="manifest" href={`/pet/${data.id}/manifest.webmanifest`} />
   <link rel="apple-touch-icon" href={`/pet/${data.id}/icon-180.png`} />

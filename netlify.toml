@@ -3,13 +3,38 @@
   publish = "build"
 
 # DEPLOY_TARGET=netlify is REQUIRED and is set on the Netlify site, not here —
-# svelte.config.js falls through to adapterNode without it (the Pi/EliteDesk
-# path), which builds a Node server instead of the static + functions output
-# this publish dir expects. Same arrangement as daysay, talktype and ziplist.
+# svelte.config.js falls through to adapterNode without it.
 
-# The deploy stamp must never be cached, or `fleet-check --deployed` reads a
-# ghost and reports a stale site as current — the exact failure it detects.
+# Canonical domain — stop duplicate crawling of the .netlify.app mirror
+[[redirects]]
+  from = "https://iconmakeit.netlify.app/*"
+  to = "https://iconmakeit.app/:splat"
+  status = 301
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://hits.madebypablo.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.qrserver.com; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://hits.madebypablo.app https://geocoding-api.open-meteo.com https://api.open-meteo.com https://en.wikipedia.org https://openrouter.ai; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/pet/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+# The deploy stamp must never be cached, or `fleet-check --deployed` reads a ghost.
 [[headers]]
   for = "/version.json"
   [headers.values]
     Cache-Control = "no-store, max-age=0"
+    X-Robots-Tag = "noindex, nofollow"

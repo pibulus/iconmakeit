@@ -23,6 +23,11 @@ import { tmpdir } from "node:os";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  checkRateLimit,
+  getClientIp,
+  isAllowedOrigin,
+} from "$lib/server/perimeter.js";
 
 // Resolve the tools/ dir robustly.
 //   dev:  this file is <repo>/src/routes/api/trace/+server.js
@@ -87,7 +92,18 @@ function run(cmd, args) {
   });
 }
 
-export async function POST({ request }) {
+export async function POST(event) {
+  const { request } = event;
+  if (!isAllowedOrigin(request)) {
+    return json({ error: "forbidden origin" }, { status: 403 });
+  }
+  if (!checkRateLimit(`trace:${getClientIp(event)}`, 10, 60_000)) {
+    return json({ error: "rate limited" }, { status: 429 });
+  }
+  const cl = Number(request.headers.get("content-length") || 0);
+  if (cl > 14 * 1024 * 1024) {
+    return json({ error: "file too large (max 12MB)" }, { status: 413 });
+  }
   let form;
   try {
     form = await request.formData();
@@ -147,10 +163,8 @@ export async function POST({ request }) {
 
     return json({ contractSvg, renderSvg, name });
   } catch (e) {
-    return json(
-      { error: "trace failed", detail: String(e?.message || e) },
-      { status: 500 },
-    );
+    console.error("[iconmakeit/trace]", e?.message || e);
+    return json({ error: "trace failed" }, { status: 500 });
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
   }

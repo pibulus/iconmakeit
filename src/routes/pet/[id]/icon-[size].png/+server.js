@@ -16,6 +16,7 @@ import { buildShapeContract, shapeBBox } from "$lib/shapeEngine.js";
 import { contractToRender } from "$lib/export.js";
 import { autoAnchors } from "$lib/components/mascot/anchors.js";
 import { iconThemes } from "$lib/mascotThemes.js";
+import { checkRateLimit, getClientIp } from "$lib/server/perimeter.js";
 
 const SIZES = new Set(["180", "192", "512"]);
 
@@ -42,8 +43,14 @@ function rasterize(svg, size) {
   });
 }
 
-export const GET = async ({ params }) => {
-  if (!SIZES.has(params.size)) throw error(404, "no such icon size");
+export const GET = async (event) => {
+  const { params } = event;
+  if (!checkRateLimit(`pet-icon:${getClientIp(event)}`, 30, 60_000)) {
+    throw error(429, "rate limited");
+  }
+  if (!SIZES.has(params.size) || !params.id || params.id.length > 2048) {
+    throw error(404, "no such icon");
+  }
   const cfg = decodePetConfig(params.id);
   if (!cfg) throw error(404, "no such pet");
 

@@ -250,6 +250,7 @@
 
 <svelte:head>
   <title>iconmakeit — make a little guy, ship a whole icon set</title>
+  <link rel="canonical" href="https://iconmakeit.app/" />
   <!-- Structured data: richer search results / app listing.
        Safe {@html}: the payload is JSON.stringify of app-authored literals —
        no user input reaches it. -->
