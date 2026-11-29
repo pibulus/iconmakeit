@@ -77,7 +77,7 @@
         />
         <button class="redeem" on:click={tryCode} disabled={!code.trim()}>Redeem</button>
       </div>
-      {#if codeMsg}<p class="code-msg" class:ok={codeOk}>{codeMsg}</p>{/if}
+      {#if codeMsg}<p class="code-msg" class:ok={codeOk} role={codeOk ? "status" : "alert"} aria-live="polite">{codeMsg}</p>{/if}
       <p class="hint">Codes are for gifts and your other devices.</p>
     </div>
 
@@ -208,7 +208,7 @@
     border: none;
     border-radius: var(--radius-lg, 16px);
     background: var(--color-purple-soft, rgba(124, 92, 219, 0.14));
-    color: var(--color-purple, #7c5cdb);
+    color: var(--color-purple-deep, #5b3fb0);
     font-weight: 800;
     font-size: 0.85rem;
     padding: 0 0.9rem;

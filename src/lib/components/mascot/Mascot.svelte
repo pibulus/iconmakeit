@@ -521,19 +521,19 @@
 		transform: translateZ(0);
 	}
 
-	.mascot-container:focus,
+	.mascot-container:focus:not(:focus-visible),
 	.mascot-container:active {
-		outline: none !important;
-		outline-offset: 0 !important;
-		box-shadow: none !important;
-		border: none !important;
+		outline: none;
+		outline-offset: 0;
+		box-shadow: none;
+		border: none;
 	}
 
 	.mascot-container:focus-visible {
-		outline: 3px solid rgba(245, 158, 11, 0.95) !important;
-		outline-offset: 0.5rem !important;
+		outline: 3px solid var(--color-purple-deep, #5b3fb0) !important;
+		outline-offset: 0.4rem !important;
 		border-radius: 999px;
-		box-shadow: 0 0 0 0.35rem rgba(255, 250, 239, 0.95) !important;
+		box-shadow: 0 0 0 0.3rem rgba(255, 254, 247, 0.95) !important;
 	}
 
 	.mascot-non-clickable {

@@ -122,7 +122,9 @@
   >{@html contractInner}</svg
 >
 
-<div class="pet-page" on:dragover|preventDefault on:drop={handleDrop} role="presentation">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<main id="main-content" class="pet-page" tabindex="-1" on:dragover|preventDefault on:drop={handleDrop}>
   {#if cfg.name}
     <h1 class="pet-name">{cfg.name}</h1>
   {/if}
@@ -170,9 +172,9 @@
   {/if}
 
   <footer class="credit">
-    <a href="/">hatch your own at iconmakeit.app 🐣</a>
+    <a href="/">hatch your own at iconmakeit.app <span aria-hidden="true">🐣</span></a>
   </footer>
-</div>
+</main>
 
 <style>
   .pet-page {

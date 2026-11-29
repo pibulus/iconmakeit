@@ -67,7 +67,12 @@
 <div class="sliders">
   <div class="head">
     <span class="section-label">Behavior</span>
-    <button type="button" class="btn btn-ghost btn-sm" on:click={resetAll}>reset</button>
+    <button
+      type="button"
+      class="btn btn-ghost btn-sm"
+      aria-label="Reset behavior sliders"
+      on:click={resetAll}>reset</button
+    >
   </div>
 
   <!-- Sliders -->

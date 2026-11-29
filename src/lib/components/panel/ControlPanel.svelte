@@ -403,6 +403,7 @@
             <button
               type="button"
               class="btn btn-ghost btn-sm"
+              aria-label="Reset accessory placement"
               on:click={() =>
                 setAccessoryPlacement({
                   accessoryScale: 1,
@@ -458,7 +459,7 @@
       <div class="custom-gradient" class:on={usingCustomGradient}>
         <span class="custom-label">
           Custom colours
-          {#if !$isSupporter}<span class="lock-tag">💜 Contributor</span>{/if}
+          {#if !$isSupporter}<span class="lock-tag"><span aria-hidden="true">💜</span> Contributor</span>{/if}
         </span>
         <div class="swatches">
           <label class="swatch">
@@ -534,7 +535,7 @@
             ? "Get a link that IS your pet — install him as his own little app"
             : "Pets hatch from generated shapes (pick one in step 1)"}
         >
-          🐣 Hatch as pet app
+          <span aria-hidden="true">🐣</span> Hatch as pet app
         </button>
       </div>
       {#if !exportSvg}
@@ -689,7 +690,7 @@
     letter-spacing: 0;
     font-size: 0.68rem;
     font-weight: 800;
-    color: var(--color-purple, #7c5cdb);
+    color: var(--color-purple-deep, #5b3fb0);
   }
   .swatches {
     display: flex;

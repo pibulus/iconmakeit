@@ -183,22 +183,28 @@
 
   // --- export intents (the panel only signals; the page fulfils) -------------
   let toast = "";
+  let toastIsError = false;
   let toastTimer;
-  function flash(msg) {
+  function flash(msg, isError = false) {
     toast = msg;
+    toastIsError = isError;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = ""), 2600);
+    toastTimer = setTimeout(() => {
+      toast = "";
+      toastIsError = false;
+    }, 3000);
   }
 
   async function handleCopy(e) {
     const svg = e.detail?.svg;
-    if (!svg) return flash("Nothing to copy yet — trace a PNG first.");
+    if (!svg) return flash("Pick a shape or trace a PNG first.", true);
     const ok = await copyContractSvg(svg);
     play(ok ? "success" : "error");
     flash(
       ok
-        ? "Copied the SVG to your clipboard! 📋"
-        : "Copy didn't take — try again?",
+        ? "SVG copied to clipboard."
+        : "Clipboard copy didn't take — try again.",
+      !ok,
     );
   }
 
@@ -206,7 +212,7 @@
     // Downloading the full PNG icon set is a Contributor perk (it's the "ship it"
     // payoff + costs real server CPU to rasterize). Nudge to the modal if not.
     if (!$isSupporter) {
-      flash("Downloading the icon set is a Contributor perk 💜");
+      flash("Full icon-set export is a Contributor perk.");
       showContributor = true;
       return;
     }
@@ -235,15 +241,15 @@
       $iconState.shape?.base ||
       $iconState.character ||
       "mascot";
-    if (!renderSvg) return flash("Pick a shape or drop a PNG first.");
-    flash("Baking your icon set… 🍪");
+    if (!renderSvg) return flash("Pick a shape or drop a PNG first.", true);
+    flash("Baking icon set…");
     try {
       await downloadIconSet(renderSvg, name);
       play("success");
-      flash("Icon set downloaded! 🎉");
-    } catch (err) {
+      flash("Icon set downloaded.");
+    } catch {
       play("error");
-      flash(err?.message || "Export fell over — try again?");
+      flash("Export stumbled — try again in a moment.", true);
     }
   }
 </script>
@@ -299,9 +305,11 @@
   {/key}
 {/if}
 
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
 <div class="page">
   <!-- LEFT: the star of the show -->
-  <main class="stage-wrap">
+  <main id="main-content" class="stage-wrap" tabindex="-1">
     <header class="masthead">
       <AnimatedTitle />
     </header>
@@ -353,7 +361,7 @@
     <div class="stage-controls">
       <SoulStage>
         <button type="button" class="btn" on:click={handleShuffle}>
-          🎲 Surprise me
+          <span aria-hidden="true">🎲</span> Surprise me
         </button>
       </SoulStage>
     </div>
@@ -405,7 +413,14 @@
 />
 
 {#if toast}
-  <div class="toast" role="status">{toast}</div>
+  <div
+    class="toast"
+    class:toast-error={toastIsError}
+    role={toastIsError ? "alert" : "status"}
+    aria-live={toastIsError ? "assertive" : "polite"}
+  >
+    {toast}
+  </div>
 {/if}
 
 <style>
@@ -443,6 +458,9 @@
     justify-content: center;
     gap: var(--sp-4);           /* 16px */
     padding: var(--sp-3) var(--sp-4);
+  }
+  .stage-wrap:focus {
+    outline: none;
   }
 
   /* ── Masthead ── */
@@ -654,7 +672,12 @@
     box-shadow: var(--shadow-toast);
     animation: toast-pop var(--t-spring) both;
     /* Keep the pill from stretching on wide viewports */
-    white-space: nowrap;
+    max-width: calc(100vw - 2rem);
+    text-align: center;
+  }
+  .toast.toast-error {
+    background: var(--color-error);
+    color: var(--color-white);
   }
   @keyframes toast-pop {
     from {

@@ -93,7 +93,11 @@
     on:click={toggleLife}
     aria-pressed={$alive}
   >
-    {$alive ? "😴 Put to sleep" : "✨ Bring it to life"}
+    {#if $alive}
+      <span aria-hidden="true">😴</span> Put to sleep
+    {:else}
+      <span aria-hidden="true">✨</span> Bring it to life
+    {/if}
   </button>
 
   <slot />
@@ -108,7 +112,7 @@
       aria-label="Mood and brain settings"
       title="Peek inside his head"
     >
-      🧠 {$moodStore.name}
+      <span aria-hidden="true">🧠</span> {$moodStore.name}
     </button>
   {/if}
 </div>
@@ -359,9 +363,11 @@
     background: var(--color-white);
     color: var(--color-ink);
   }
+  .field input:focus-visible,
   .field input:focus {
     outline: none;
     border-color: var(--color-purple);
+    box-shadow: 0 0 0 3px rgba(124, 92, 219, 0.28);
   }
 
   .wipe {

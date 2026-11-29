@@ -97,8 +97,8 @@
     transform: scale(0.95);
   }
   .footer-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--color-purple-soft, rgba(124, 92, 219, 0.35));
+    outline: 3px solid var(--color-purple, #7c5cdb);
+    outline-offset: 2px;
   }
   .sr-only {
     position: absolute;

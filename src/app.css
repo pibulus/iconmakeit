@@ -22,14 +22,14 @@
   --color-pink-soft: rgba(226, 155, 201, 0.16);
   --color-pink-mist: rgba(226, 155, 201, 0.07);
   --color-ink: #2b2440; /* ink with a violet undertone */
-  --color-ink-muted: #6a6080;
-  --color-ink-faint: #9a90ad;
-  --color-ink-ghost: #b3aac4;
+  --color-ink-muted: #554c68;
+  --color-ink-faint: #5d5470;
+  --color-ink-ghost: #665d7a;
   --color-white: #fffef7; /* warm near-white — never absolute #fff */
   --color-white-glass: rgba(255, 254, 247, 0.62);
   --color-white-solid: rgba(255, 254, 247, 0.94);
-  --color-success: #2f8f5b;
-  --color-error: #c2544f;
+  --color-success: #257348;
+  --color-error: #a63c3a;
   --color-pink-dark: #8a4a73; /* readable orchid for text */
   --color-lavender-pale: #f1edfa;
   --color-slider-track: linear-gradient(90deg, #ece7fb 0%, #f3dcec 100%);
@@ -121,16 +121,37 @@ body {
 }
 
 /* =============================================================
+   SKIP LINK — keyboard-first jump straight to main content
+   ============================================================= */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: var(--sp-4);
+  z-index: 2000;
+  padding: 0.65rem 1.1rem;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-ink);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 4px 0 0 var(--color-ink);
+  transition: top var(--t-fast);
+}
+.skip-link:focus-visible,
+.skip-link:focus {
+  top: var(--sp-3);
+  outline: 3px solid var(--color-purple);
+  outline-offset: 2px;
+}
+
+/* =============================================================
    GLOBAL FOCUS RING — one place, no surprises
    ============================================================= */
 :focus-visible {
   outline: 3px solid var(--color-purple);
   outline-offset: 2px;
-}
-/* Wipe focus-visible from elements that draw their own ring */
-button:focus-visible,
-input[type="range"]:focus-visible {
-  outline: none; /* handled per-component with box-shadow or border */
 }
 
 /* =============================================================
@@ -222,10 +243,17 @@ input[type="range"]:focus-visible {
 }
 
 .btn-sm {
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 var(--sp-3);
   font-size: 0.78rem;
   border-width: 2px;
+}
+
+@media (pointer: coarse) {
+  .btn-sm {
+    min-height: 44px;
+    padding: 0 var(--sp-4);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

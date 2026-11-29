@@ -75,7 +75,7 @@
     }
     if (!isPng(file)) {
       status = "error";
-      errorMsg = "PNG only, please — give me a transparent-ish little drawing.";
+      errorMsg = "PNG files work here — drop a transparent drawing.";
       return;
     }
 
@@ -113,7 +113,11 @@
       dispatch("traced", { contractSvg, renderSvg });
     } catch (err) {
       status = "error";
-      errorMsg = err?.message || "Tracing fell over. Try another PNG?";
+      const raw = err?.message || "";
+      errorMsg =
+        raw && !/^tracer (said|returned)/i.test(raw)
+          ? raw
+          : "Tracing couldn't read that PNG — try another drawing.";
     }
   }
 </script>
@@ -138,14 +142,15 @@
     type="file"
     {accept}
     class="sr-only"
+    aria-label="Upload a PNG to trace into a mascot"
     on:change={onInputChange}
     tabindex="-1"
   />
 
   {#if status === "tracing"}
-    <div class="state">
+    <div class="state" role="status" aria-live="polite">
       <span class="spinner" aria-hidden="true"></span>
-      <p class="big">Vectorizing your art</p>
+      <p class="big">Vectorizing artwork</p>
       <p class="sub">{fileName}</p>
     </div>
   {:else if thumbUrl}
@@ -153,19 +158,19 @@
       <img class="thumb" src={thumbUrl} alt="Uploaded preview" />
       <p class="big truncate" title={fileName}>{fileName}</p>
       {#if status === "done"}
-        <p class="sub ok">Looking good! Tap to swap it out</p>
+        <p class="sub ok" role="status" aria-live="polite">Looking sharp — tap to swap</p>
       {:else if status === "error"}
-        <p class="sub bad">{errorMsg}</p>
-        <p class="sub">Tap to try again</p>
+        <p class="sub bad" role="alert">{errorMsg}</p>
+        <p class="sub">Tap to try another file</p>
       {/if}
     </div>
   {:else}
     <div class="state">
       <span class="emoji" aria-hidden="true">🎨</span>
-      <p class="big">Drop your PNG here</p>
+      <p class="big">Drop a PNG here</p>
       <p class="sub">Transparent background works best</p>
       {#if status === "error"}
-        <p class="sub bad">{errorMsg}</p>
+        <p class="sub bad" role="alert">{errorMsg}</p>
       {/if}
     </div>
   {/if}
@@ -223,8 +228,8 @@
     background: var(--color-purple-mist);
   }
   .dropzone.error {
-    border-color: rgba(239, 68, 68, 0.55);
-    background: rgba(254, 242, 242, 0.7);
+    border-color: rgba(166, 60, 58, 0.52);
+    background: rgba(253, 242, 240, 0.85);
   }
 
   /* ── Content states ── */
