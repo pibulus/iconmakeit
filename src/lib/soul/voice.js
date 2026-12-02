@@ -1,13 +1,15 @@
 // ===================================================================
-// voice.js — the brain. All words come from OpenRouter (the model),
-// driven by the persona in SOUL.systemPrompt + live mood context.
+// voice.js — the brain. Multi-provider voice with offline Chrome Nano
+// fallback and kaomoji safety net.
 // ===================================================================
 //
-// Nothing quirky is hardcoded. Offline (no key), it falls back to bare kaomoji.
-// The key + model live in localStorage, set via the settings panel — NEVER
-// hardcoded. Ported from glitchpet. To go fully local/sovereign, point the
-// endpoint at Ollama (http://localhost:11434/...) — same request shape.
+// Voice resolution order:
+//   1. server proxy /api/soul  ($0 Groq / Gemma waterfall + OpenRouter)
+//   2. direct OpenRouter w/ BYO localStorage key (sovereign / static deploys)
+//   3. Chrome Built-in AI (globalThis.LanguageModel, 0 MB local Gemini Nano)
+//   4. kaomoji fallback (always works offline)
 
+import { writable } from "svelte/store";
 import { SOUL } from "./soulConfig.js";
 import { statSheetPersona } from "./statSheet.js";
 import { profileSummary } from "./userProfile.js";
@@ -17,6 +19,9 @@ import { diaryLine } from "./diary.js";
 
 const KEY_K = "iconmakeit.soul.openrouter.key";
 const MODEL_K = "iconmakeit.soul.openrouter.model";
+
+export const brainSource = writable("kaomoji"); // "server" | "byok" | "nano" | "kaomoji"
+export const recentSpeech = writable([]); // [{ text, kind, at }] newest-first (max 8)
 
 const ls = {
   get(k, d = "") {
@@ -44,7 +49,6 @@ export const settings = {
 };
 
 // describe the creature's state for the model — generated live, never canned.
-// We also hand it the icon's own colour/shape so it can comment on itself.
 function stateLine(mood, look) {
   const bits = [
     `mood:${mood.name}`,
@@ -52,8 +56,6 @@ function stateLine(mood, look) {
     `stim:${mood.stim.toFixed(2)}`,
     `love:${mood.love.toFixed(2)}`,
   ];
-  // The full body self-portrait (shape + real colours + accessories), so it can
-  // answer "what are you wearing" / "what colour are you" accurately.
   if (look?.summary) bits.push(look.summary);
   if (mood.anxiety > 0.4) bits.push("you feel a vague dread about this moment");
   if (mood.exp > 0.55) bits.push("you sensed the human was about to appear");
@@ -64,21 +66,25 @@ function stateLine(mood, look) {
 function prompt(kind, payload) {
   switch (kind) {
     case "talk":
-      return payload; // the human's literal message
+      return payload;
     case "fed":
       return `(your human just fed you an image that looked ${payload || "colourful"}; react happily, you love being fed)`;
+    case "snack":
+      return `(your human just fed you a snack called ${payload || "something tasty"}!! react to its silly flavour and colour with total delight)`;
     case "poke":
       return `(your human gave you a little poke; react sweetly, you like the attention)`;
+    case "stretch":
+      return `(your human just stretched you like taffy and let you BOING back!! react with giggly stretchy joy)`;
     case "overstim":
       return `(your human is poking you lots and you're getting dizzy; gently, fondly ask them to ease up)`;
     case "born":
       return `(you have just been brought to life for the very first time; react with soft wonder and delight at existing)`;
     case "changed":
-      // the human just edited the icon (new hat / colour / shape) — react warmly.
       return `(your human just changed your ${payload || "appearance"}; react sweetly to how you look now)`;
     case "fascination":
-      // first wake of a new day — announce today's fascination like breaking news.
       return `(announce TODAY'S brand-new fascination — it's in your prompt — like breaking news!! you woke up like this and you HAVE to tell your human)`;
+    case "hijack":
+      return `(your brain just went on a chaotic goblin obsession spiral about ${payload || "something shiny"}! blurt a funny dramatic mini-theory like it's urgent news)`;
     case "idle":
     default:
       return `(say a short unprompted thought, to yourself)`;
@@ -86,11 +92,6 @@ function prompt(kind, payload) {
 }
 
 // —— reason-first protocol ——
-// Sonnet gives a much wittier, more in-character, more PRESENT line if it gets a
-// beat to think before speaking. We ask it to reason privately, then emit the
-// one line on a final SAY: marker. parseSay() returns just the spoken line; the
-// thinking is discarded. The roomy per-register max_tokens leaves headroom for
-// the private thought + the line.
 const REASON_PROTOCOL =
   "\n\noutput format (follow EXACTLY): write 'THINK:' then AT MOST ~10 words of quick private scratch — " +
   "what's happening + what would be the most FUN thing to blurt. keep it TINY; it's throwaway and " +
@@ -99,37 +100,53 @@ const REASON_PROTOCOL =
   "your hyper kawaii gremlin energy THERE — short, simple, excited, in-character. exclamation marks " +
   "and CAPS and repeated words are great when you're thrilled. no stage directions. nothing after the line.";
 
-// pull the spoken line out of a reason-first reply. The model writes
-// "THINK: ... \n SAY: <line>"; we return only the SAY line. Critically, if it ran
-// out of tokens mid-THINK and never reached SAY, we return "" — NEVER the raw
-// reasoning (that's the bug where the bubble showed all its "THINK: ..." text).
-function parseSay(text) {
-  if (!text) return "";
-  // everything after the LAST SAY: marker (THINK may contain the word "say")
-  const idx = text.toUpperCase().lastIndexOf("SAY:");
+/**
+ * Pull the clean spoken line out of a model reply:
+ * - strips <think>...</think> and unclosed <think>...
+ * - extracts text after the LAST SAY: marker
+ * - drops truncated THINK:-only responses (returns "")
+ * - strips *stage directions*, leading (asides), markdown, speaker labels, quotes
+ * - collapses to one short line <= 140 chars
+ */
+export function parseSay(text) {
+  if (!text || typeof text !== "string") return "";
+
+  let raw = text
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<think>[\s\S]*$/gi, "")
+    .trim();
+  if (!raw) return "";
+
+  const idx = raw.toUpperCase().lastIndexOf("SAY:");
   let line;
   if (idx >= 0) {
-    line = text.slice(idx + 4).trim();
-  } else if (/^\s*THINK\s*:/i.test(text)) {
-    // a THINK block with no SAY → cut off mid-reasoning. Show nothing.
+    line = raw.slice(idx + 4).trim();
+  } else if (/^\s*THINK\s*:/i.test(raw)) {
     return "";
   } else {
-    // no protocol markers at all → treat the (last) line as the spoken line
-    const parts = text
+    const parts = raw
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    line = parts[parts.length - 1] || text.trim();
+    line = parts[parts.length - 1] || raw;
   }
-  // scrub *stage directions* / leading (parentheticals) / stray quotes / a stray
-  // leading "THINK:" if any slipped through
+
   line = line
-    .replace(/^\s*THINK\s*:.*?SAY\s*:/is, "") // belt-and-suspenders
-    .replace(/\*[^*]*\*/g, "") // *whispers softly*
-    .replace(/^\s*\([^)]*\)\s*/g, "") // (leading aside)
-    .replace(/["'`]+/g, "") // stray quotes
+    .replace(/^\s*THINK\s*:.*?SAY\s*:/is, "")
+    .replace(/\*[^*]*\*/g, "")
+    .replace(/^\s*\([^)]*\)\s*/g, "")
+    .replace(/^(?:pet|creature|gremlin|assistant|me)\s*:\s*/i, "")
+    .replace(/[*_`]+/g, "")
+    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+    .replace(/["'“”]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+
+  if (line.length > 140) {
+    const cut = line.slice(0, 140);
+    const space = cut.lastIndexOf(" ");
+    line = (space > 80 ? cut.slice(0, space) : cut).trim();
+  }
   return line;
 }
 
@@ -138,29 +155,28 @@ function fallback(mood) {
   return set[(Math.random() * set.length) | 0];
 }
 
-// —— rolling transcript: the last few turns so follow-ups actually follow.
-// Kept short on purpose — it's a dim little creature, not a chat assistant.
-// Persisted to localStorage so it remembers its name / your jokes across
-// sessions (name it 'bleb' today, it's still bleb tomorrow).
+// —— rolling transcript ——
 const HISTORY = [];
-const HISTORY_MAX = 6; // turns (user+assistant entries) the model gets to see
+const HISTORY_MAX = 6;
 const HISTORY_KEY = "iconmakeit.soul.history.v1";
 
 export function rememberTurn(role, content) {
   if (!content) return;
   HISTORY.push({ role, content });
   while (HISTORY.length > HISTORY_MAX) HISTORY.shift();
-  dumpHistory(); // persist on every turn (cheap — max 6 short strings)
+  dumpHistory();
 }
+
 export function clearHistory() {
   HISTORY.length = 0;
+  recentSpeech.set([]);
   try {
     localStorage.removeItem(HISTORY_KEY);
   } catch {
     /* ignore */
   }
 }
-// Persist / restore the transcript so the creature is continuous across reloads.
+
 export function dumpHistory() {
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(HISTORY));
@@ -168,31 +184,33 @@ export function dumpHistory() {
     /* ignore */
   }
 }
+
 export function loadHistory() {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
-    if (!raw) return;
-    const arr = JSON.parse(raw);
-    if (Array.isArray(arr)) {
+    if (!raw) {
       HISTORY.length = 0;
+      return;
+    }
+    const arr = JSON.parse(raw);
+    HISTORY.length = 0;
+    if (Array.isArray(arr)) {
       HISTORY.push(...arr.slice(-HISTORY_MAX));
     }
   } catch {
-    /* ignore */
+    HISTORY.length = 0;
   }
+}
+
+function pushRecentSpeech(text, kind) {
+  if (!text) return;
+  recentSpeech.update((list) =>
+    [{ text, kind, at: Date.now() }, ...list].slice(0, 8),
+  );
 }
 
 function messagesFor(mood, kind, payload, look, extra = {}) {
   const userTurn = prompt(kind, payload);
-  // The system prompt is layered, recency-weighted (last instruction wins):
-  //   1. base identity
-  //   2. costume persona (traits.js — pirate/monocle/big eyes) — LOUD
-  //   3. standing soul (statSheet — interest + leanings + tastes) — undertone
-  //   4. today's fascination (the daily dice) + carried memories (diary)
-  //   5. live state line (mood + self-portrait summary, already folded in)
-  //   6. what we know about the human (userProfile) — call back to it
-  //   7. live presence (time of day, weather, battery, what you just did)
-  //   8. per-utterance register instruction (the dice mode this second) — LAST
   const profile = profileSummary();
   const presence = presenceLine({ firstEver: kind === "born" });
   const system =
@@ -208,21 +226,56 @@ function messagesFor(mood, kind, payload, look, extra = {}) {
     REASON_PROTOCOL;
   return [
     { role: "system", content: system },
-    // recent back-and-forth so "why?" / "what did you mean" land in context
     ...HISTORY,
     { role: "user", content: userTurn },
   ];
 }
 
-// Is the server-side proxy (/api/soul) configured with a key? Probed once and
-// cached so the settings UI can show "connected" even without a BYO key.
-let serverProbe = null; // null = unprobed, Promise while in flight, bool once known
+// —— Tier-0 offline Chrome Built-in AI (Gemini Nano) ——
+async function hasNanoAvailable() {
+  try {
+    const LM = globalThis.LanguageModel;
+    if (!LM || typeof LM.availability !== "function") return false;
+    const status = await LM.availability();
+    return status === "available";
+  } catch {
+    return false;
+  }
+}
+
+async function speakWithNano(mood, kind, payload, look, signal) {
+  if (!(await hasNanoAvailable())) return null;
+  let session = null;
+  try {
+    const nanoSystem =
+      "You are a tiny excitable pastel blob pet! Reply in character with ONE short excited line (5-12 words, lowercase unless YELLING, exclamation marks!!). " +
+      "Never mention being an AI. No asterisks or stage directions. " +
+      `State: mood=${mood.name}. ${look?.summary || ""}`;
+    session = await globalThis.LanguageModel.create({
+      initialPrompts: [{ role: "system", content: nanoSystem }],
+      temperature: 0.9,
+      topK: 16,
+    });
+    const out = await session.prompt(prompt(kind, payload), { signal });
+    const cleaned = parseSay(out);
+    return cleaned || null;
+  } catch {
+    return null;
+  } finally {
+    try {
+      session?.destroy?.();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+let serverProbe = null;
 export function probeServer() {
   if (serverProbe !== null) return Promise.resolve(serverProbe);
-  // Cache the in-flight promise so concurrent callers share one request.
   const p = (async () => {
     try {
-      const res = await fetch("/api/soul"); // GET — clean 200 { ready }
+      const res = await fetch("/api/soul");
       const data = await res.json();
       return !!data?.ready;
     } catch {
@@ -235,39 +288,49 @@ export function probeServer() {
   return p;
 }
 
-// True if the guy can actually talk (server proxy keyed OR a BYO key present).
 export async function canSpeak() {
-  if (settings.hasKey()) return true;
-  return probeServer();
+  if (settings.hasKey()) {
+    brainSource.set("byok");
+    return true;
+  }
+  if (await probeServer()) {
+    brainSource.set("server");
+    return true;
+  }
+  if (await hasNanoAvailable()) {
+    brainSource.set("nano");
+    return true;
+  }
+  brainSource.set("kaomoji");
+  return false;
 }
 
-// returns a Promise<string>. `look` = { shape, colour } so it can self-describe.
-// Voice resolution order:
-//   1. server proxy /api/soul  (key stays server-side — the "just works" path)
-//   2. direct OpenRouter w/ BYO localStorage key (sovereign / static deploys)
-//   3. kaomoji fallback (offline)
+/**
+ * Ask the active brain for one short line.
+ * Returns empty string if aborted by caller (so superseded calls stay silent).
+ */
 export async function speak(kind, mood, payload, look, extra = {}) {
+  const { signal } = extra;
   const messages = messagesFor(mood, kind, payload, look, extra);
-  // per-register token budget (banter tight, profound/fact roomy); default floor.
   const maxTokens = extra.maxTokens ?? SOUL.openrouter.maxTokens;
 
-  // Record what the human actually SAID (only real questions/messages — not the
-  // synthetic "(poked)" stage directions) so the transcript reads as a dialogue.
-  // The reply is run through parseSay() to drop the private reasoning, leaving
-  // only the spoken line — which is what's shown AND what goes into history.
-  const recordReply = (raw) => {
+  const recordReply = (raw, source) => {
     const reply = parseSay(raw);
+    if (!reply) return "";
+    brainSource.set(source);
     if (kind === "talk" && payload) rememberTurn("user", payload);
     rememberTurn("assistant", reply);
+    pushRecentSpeech(reply, kind);
     return reply;
   };
 
-  // 1. server proxy first
+  // 1. server proxy first ($0 Groq / Gemma waterfall)
   if (await probeServer()) {
     try {
       const res = await fetch("/api/soul", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal,
         body: JSON.stringify({
           messages,
           model: settings.getModel(),
@@ -275,16 +338,18 @@ export async function speak(kind, mood, payload, look, extra = {}) {
           temperature: SOUL.openrouter.temperature,
         }),
       });
+      if (signal?.aborted) return "";
       if (res.ok) {
         const data = await res.json();
-        if (data?.text) return recordReply(data.text);
+        const line = recordReply(data?.text, "server");
+        if (line) return line;
       }
-    } catch {
-      /* fall through to BYO / kaomoji */
+    } catch (err) {
+      if (err?.name === "AbortError" || signal?.aborted) return "";
     }
   }
 
-  // 2. direct, with a user-supplied key
+  // 2. direct OpenRouter with user-supplied BYO key
   if (settings.hasKey()) {
     try {
       const res = await fetch(SOUL.openrouter.endpoint, {
@@ -295,6 +360,7 @@ export async function speak(kind, mood, payload, look, extra = {}) {
           "HTTP-Referer": location.origin,
           "X-Title": "iconmakeit",
         },
+        signal,
         body: JSON.stringify({
           model: settings.getModel(),
           max_tokens: maxTokens,
@@ -302,14 +368,29 @@ export async function speak(kind, mood, payload, look, extra = {}) {
           messages,
         }),
       });
+      if (signal?.aborted) return "";
       const data = await res.json();
       const txt = data?.choices?.[0]?.message?.content?.trim();
-      if (txt) return recordReply(txt.replace(/^["']|["']$/g, ""));
-    } catch {
-      /* fall through */
+      const line = recordReply(txt, "byok");
+      if (line) return line;
+    } catch (err) {
+      if (err?.name === "AbortError" || signal?.aborted) return "";
     }
   }
 
-  // 3. offline
+  // 3. offline Chrome Built-in AI (0 MB Gemini Nano, only if already available)
+  if (signal?.aborted) return "";
+  const nanoLine = await speakWithNano(mood, kind, payload, look, signal);
+  if (signal?.aborted) return "";
+  if (nanoLine) {
+    brainSource.set("nano");
+    if (kind === "talk" && payload) rememberTurn("user", payload);
+    rememberTurn("assistant", nanoLine);
+    pushRecentSpeech(nanoLine, kind);
+    return nanoLine;
+  }
+
+  // 4. offline kaomoji fallback
+  brainSource.set("kaomoji");
   return fallback(mood);
 }

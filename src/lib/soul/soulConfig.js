@@ -46,8 +46,8 @@ export const SOUL = {
   // Ollama to run at zero cost / fully local.
   openrouter: {
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
-    defaultModel: "anthropic/claude-sonnet-4.5",
-    maxTokens: 40,
+    defaultModel: "google/gemini-2.5-flash-lite",
+    maxTokens: 130,
     temperature: 1.0,
   },
 
