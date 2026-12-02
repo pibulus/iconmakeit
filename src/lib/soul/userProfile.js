@@ -16,12 +16,14 @@
 // OWNERSHIP: this module owns ask-slot selection + the single pending slot.
 // register.js's askUser register delegates to nextQuestion() here.
 
+import { onScopeChange, scopedKey } from "./storageScope.js";
+
 const STORE_KEY = "iconmakeit.soul.userprofile.v1";
 
 const ls = {
   get(k, d = null) {
     try {
-      const raw = localStorage.getItem(k);
+      const raw = localStorage.getItem(scopedKey(k));
       return raw == null ? d : JSON.parse(raw);
     } catch {
       return d;
@@ -29,7 +31,7 @@ const ls = {
   },
   set(k, v) {
     try {
-      localStorage.setItem(k, JSON.stringify(v));
+      localStorage.setItem(scopedKey(k), JSON.stringify(v));
     } catch {
       /* ignore */
     }
@@ -83,11 +85,6 @@ export const SLOTS = [
     label: "their comfort watch is",
   },
   {
-    key: "weather",
-    phrase: "what the sky is doing where they are",
-    label: "their weather is",
-  },
-  {
     key: "season",
     phrase: "their favourite season",
     label: "their favourite season is",
@@ -118,6 +115,11 @@ export const SLOTS = [
 let facts = {}; // { [key]: { value, at } }
 let pending = null; // { key, askedAt } | null
 
+onScopeChange(() => {
+  facts = {};
+  pending = null;
+});
+
 const PENDING_TTL_MS = 5 * 60 * 1000; // 5 min grace before a hanging question is abandoned
 
 // —— lifecycle ——
@@ -135,7 +137,7 @@ export function wipeProfile() {
   facts = {};
   pending = null;
   try {
-    localStorage.removeItem(STORE_KEY);
+    localStorage.removeItem(scopedKey(STORE_KEY));
   } catch {
     /* ignore */
   }

@@ -10,15 +10,20 @@
 //
 // Zero deps. Persisted: iconmakeit.soul.diary.v1 = [{at, text}] newest-first.
 
+import { onScopeChange, scopedKey } from "./storageScope.js";
+
 const KEY = "iconmakeit.soul.diary.v1";
 const MAX = 30;
 
 let _cache = null;
+onScopeChange(() => {
+  _cache = null;
+});
 
 function load() {
   if (_cache) return _cache;
   try {
-    const arr = JSON.parse(localStorage.getItem(KEY) || "[]");
+    const arr = JSON.parse(localStorage.getItem(scopedKey(KEY)) || "[]");
     _cache = Array.isArray(arr) ? arr : [];
   } catch {
     _cache = [];
@@ -27,7 +32,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(_cache || []));
+    localStorage.setItem(scopedKey(KEY), JSON.stringify(_cache || []));
   } catch {
     /* ignore */
   }
@@ -92,7 +97,7 @@ export function recentMoments(n = 3) {
 export function wipeDiary() {
   _cache = [];
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(scopedKey(KEY));
   } catch {
     /* ignore */
   }

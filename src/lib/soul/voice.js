@@ -16,6 +16,7 @@ import { profileSummary } from "./userProfile.js";
 import { presenceLine } from "./presence.js";
 import { fascinationLine } from "./fascination.js";
 import { diaryLine } from "./diary.js";
+import { onScopeChange, scopedKey } from "./storageScope.js";
 
 const KEY_K = "iconmakeit.soul.openrouter.key";
 const MODEL_K = "iconmakeit.soul.openrouter.model";
@@ -160,6 +161,11 @@ const HISTORY = [];
 const HISTORY_MAX = 6;
 const HISTORY_KEY = "iconmakeit.soul.history.v1";
 
+onScopeChange(() => {
+  HISTORY.length = 0;
+  recentSpeech.set([]);
+});
+
 export function rememberTurn(role, content) {
   if (!content) return;
   HISTORY.push({ role, content });
@@ -171,7 +177,7 @@ export function clearHistory() {
   HISTORY.length = 0;
   recentSpeech.set([]);
   try {
-    localStorage.removeItem(HISTORY_KEY);
+    localStorage.removeItem(scopedKey(HISTORY_KEY));
   } catch {
     /* ignore */
   }
@@ -179,7 +185,7 @@ export function clearHistory() {
 
 export function dumpHistory() {
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(HISTORY));
+    localStorage.setItem(scopedKey(HISTORY_KEY), JSON.stringify(HISTORY));
   } catch {
     /* ignore */
   }
@@ -187,7 +193,7 @@ export function dumpHistory() {
 
 export function loadHistory() {
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
+    const raw = localStorage.getItem(scopedKey(HISTORY_KEY));
     if (!raw) {
       HISTORY.length = 0;
       return;

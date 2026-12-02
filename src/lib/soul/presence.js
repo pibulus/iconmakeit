@@ -12,14 +12,16 @@
 
 import { moonPhase } from "./senses.js";
 import { senseBits } from "./worldSense.js";
+import { onScopeChange, scopedKey } from "./storageScope.js";
 
 const SEEN_KEY = "iconmakeit.soul.lastseen.v1";
 
-// the most recent thing the human did, set by soul.js on each interaction.
-// ("poked you" / "fed you something blue" / "renamed you bleb" / "put a wizard
-// hat on you" / null). Kept here so presenceLine() can fold it in.
 let lastEvent = null;
 let lastEventAt = 0;
+onScopeChange(() => {
+  lastEvent = null;
+  lastEventAt = 0;
+});
 export function noteEvent(text) {
   lastEvent = text || null;
   lastEventAt = Date.now();
@@ -30,7 +32,7 @@ export function noteEvent(text) {
 function readGapMs() {
   let prev = 0;
   try {
-    prev = parseInt(localStorage.getItem(SEEN_KEY) || "0", 10) || 0;
+    prev = parseInt(localStorage.getItem(scopedKey(SEEN_KEY)) || "0", 10) || 0;
   } catch {
     /* ignore */
   }
@@ -38,7 +40,7 @@ function readGapMs() {
 }
 export function touchSeen() {
   try {
-    localStorage.setItem(SEEN_KEY, String(Date.now()));
+    localStorage.setItem(scopedKey(SEEN_KEY), String(Date.now()));
   } catch {
     /* ignore */
   }

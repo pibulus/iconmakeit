@@ -10,6 +10,7 @@
 // Zero deps. Persisted: iconmakeit.soul.fascination.v1 = {date, item, announced}
 
 import { INTERESTS } from "./statSheet.js";
+import { scopedKey } from "./storageScope.js";
 
 const KEY = "iconmakeit.soul.fascination.v1";
 
@@ -48,14 +49,14 @@ function todayKey(d = new Date()) {
 
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "null");
+    return JSON.parse(localStorage.getItem(scopedKey(KEY)) || "null");
   } catch {
     return null;
   }
 }
 function save(o) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(o));
+    localStorage.setItem(scopedKey(KEY), JSON.stringify(o));
   } catch {
     /* ignore */
   }
@@ -104,7 +105,7 @@ export function fascinationLine() {
 /** Reincarnation / forget: clear so the next soul rolls its own day. */
 export function wipeFascination() {
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(scopedKey(KEY));
   } catch {
     /* ignore */
   }

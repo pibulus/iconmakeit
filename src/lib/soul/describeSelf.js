@@ -132,12 +132,15 @@ function describeAccessories(s) {
  * Returns { shape, colour, wearing, summary } — `summary` is a ready-to-drop
  * sentence; the parts are there if you want to phrase it differently.
  */
-export function describeSelf() {
+export function describeSelf(petName = "") {
   const s = get(iconState);
   const shape = describeShape(s);
   const colour = describeColour(s);
   const wearing = describeAccessories(s);
-  const summary = `you are ${shape}, coloured ${colour}${wearing ? `, wearing ${wearing}` : ", wearing nothing"}`;
+  const namePrefix = String(petName || "").trim()
+    ? `your name is ${String(petName).trim()}; `
+    : "";
+  const summary = `${namePrefix}you are ${shape}, coloured ${colour}${wearing ? `, wearing ${wearing}` : ", wearing nothing"}`;
   return { shape, colour, wearing, summary };
 }
 

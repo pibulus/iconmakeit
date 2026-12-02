@@ -105,11 +105,16 @@ export function createCreatureFx({
   }
   raf = requestAnimationFrame(tick); // start unconditionally; reads el live
 
-  // —— floaters: a word / kaomoji / glitch fragment in a ring around the body ——
+  // —— floaters: a kaomoji / glitch fragment around the cheeks/sides (never crossing top speech bubble) ——
+  const MAX_FLOATERS = 6;
   function float(text, kind = "emote") {
+    if (kind === "speech") return; // speech belongs strictly to SoulBubble
     const flayer = flayerEl(),
       pet = petEl();
     if (!text || !flayer || !pet) return;
+    while (flayer.children.length >= MAX_FLOATERS) {
+      flayer.firstElementChild?.remove();
+    }
     const f = document.createElement("span");
     f.className = "float " + kind;
     f.textContent = text;
@@ -119,23 +124,24 @@ export function createCreatureFx({
     const cx = pr.left - fr.left + pr.width * 0.5;
     const cy = pr.top - fr.top + pr.height * 0.5;
 
-    const speech = kind.startsWith("speech");
-    // full ring around the body; downward reach squashed so floaters don't
-    // sit on the talk input below.
-    const ang = Math.random() * Math.PI * 2,
-      down = Math.sin(ang) > 0;
-    const rad = (speech ? 64 : 42) + Math.random() * (speech ? 80 : 100);
+    // Exclude the top-center speech-bubble cone so emotes never collide with SoulBubble
+    let ang = Math.random() * Math.PI * 2;
+    for (let k = 0; k < 6; k++) {
+      if (Math.sin(ang) < -0.55 && Math.abs(Math.cos(ang)) < 0.78) {
+        ang = Math.random() * Math.PI * 2;
+      } else {
+        break;
+      }
+    }
+    const down = Math.sin(ang) > 0;
+    const rad = 44 + Math.random() * 78;
     const ox = cx + Math.cos(ang) * rad;
-    const oy = cy + Math.sin(ang) * rad * (down ? 0.5 : 0.92);
+    const oy = cy + Math.sin(ang) * rad * (down ? 0.5 : 0.85);
 
     const m = mood();
-    let dx = Math.cos(ang) * (12 + (m.energy || 0) * 30);
-    let dy = Math.sin(ang) * 15 - 18; // gentle overall rise
-    const life = speech
-      ? 4200
-      : kind === "glitch"
-        ? 1000
-        : 1700 + Math.random() * 1000;
+    let dx = Math.cos(ang) * (12 + (m.energy || 0) * 28);
+    let dy = Math.sin(ang) * 14 - 12;
+    const life = kind === "glitch" ? 1000 : 1650 + Math.random() * 900;
     if (reduce) {
       dx *= 0.25;
       dy *= 0.3;
@@ -193,22 +199,9 @@ export function createCreatureFx({
     ambientTimer = null;
   }
 
-  // —— thinking: drifting dots while the brain is fetching a line ——
-  let thinkTimer = null;
-  function startThinking() {
-    stopThinking();
-    const dots = ["·", "‥", "…"];
-    let i = 0;
-    const beat = () => {
-      float(dots[i++ % dots.length], "emote");
-      thinkTimer = setTimeout(beat, 480);
-    };
-    beat();
-  }
-  function stopThinking() {
-    clearTimeout(thinkTimer);
-    thinkTimer = null;
-  }
+  // —— thinking floaters disabled — thinking now lives inside SoulBubble ——
+  function startThinking() {}
+  function stopThinking() {}
 
   function destroy() {
     running = false;

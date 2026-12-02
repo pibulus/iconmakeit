@@ -12,6 +12,7 @@
 // Ported from glitchpet, framework-agnostic.
 
 import { SOUL } from "./soulConfig.js";
+import { onScopeChange, scopedKey } from "./storageScope.js";
 
 const STORE_KEY = "iconmakeit.soul.memory.v1";
 
@@ -112,7 +113,7 @@ export const memory = {
   // —— persistence (graceful if storage is unavailable) ——
   load() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
+      const raw = localStorage.getItem(scopedKey(STORE_KEY));
       if (!raw) return;
       const o = JSON.parse(raw);
       Object.assign(this.W, o.W || {});
@@ -124,7 +125,7 @@ export const memory = {
   save() {
     try {
       localStorage.setItem(
-        STORE_KEY,
+        scopedKey(STORE_KEY),
         JSON.stringify({ W: this.W, VAL: this.VAL }),
       );
     } catch {
@@ -133,7 +134,7 @@ export const memory = {
   },
   wipe() {
     try {
-      localStorage.removeItem(STORE_KEY);
+      localStorage.removeItem(scopedKey(STORE_KEY));
     } catch {
       /* ignore */
     }
@@ -143,3 +144,10 @@ export const memory = {
     }
   },
 };
+
+onScopeChange(() => {
+  for (const k of SOUL.senseKeys) {
+    memory.W[k] = 0;
+    memory.VAL[k] = 0;
+  }
+});

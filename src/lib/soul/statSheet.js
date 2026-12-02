@@ -12,6 +12,8 @@
 //     pronounced leanings), beneath whatever costume traits.js is playing.
 //   - the dice-roll register weights (register.js reads sheet.leanings directly).
 
+import { onScopeChange, scopedKey } from "./storageScope.js";
+
 const SHEET_KEY = "iconmakeit.soul.statsheet.v1";
 const SEEN_KEY = "iconmakeit.soul.statsheet.seen.v1";
 
@@ -100,25 +102,28 @@ function rollTastes() {
 }
 
 let _cache = null;
+onScopeChange(() => {
+  _cache = null;
+});
 
 // —— persistence (house try/catch pattern) ——
 export function saveStatSheet(sheet) {
   try {
-    localStorage.setItem(SHEET_KEY, JSON.stringify(sheet));
+    localStorage.setItem(scopedKey(SHEET_KEY), JSON.stringify(sheet));
   } catch {
     /* ignore */
   }
 }
 function markRolledOnce() {
   try {
-    localStorage.setItem(SEEN_KEY, "1");
+    localStorage.setItem(scopedKey(SEEN_KEY), "1");
   } catch {
     /* ignore */
   }
 }
 export function hasRolledEver() {
   try {
-    return localStorage.getItem(SEEN_KEY) === "1";
+    return localStorage.getItem(scopedKey(SEEN_KEY)) === "1";
   } catch {
     return false;
   }
@@ -174,7 +179,7 @@ export function rollStatSheet() {
 
 export function loadStatSheet() {
   try {
-    const raw = localStorage.getItem(SHEET_KEY);
+    const raw = localStorage.getItem(scopedKey(SHEET_KEY));
     if (raw) {
       const o = JSON.parse(raw);
       if (o && o.leanings && o.interest) {
@@ -238,7 +243,7 @@ export function driftStatSheet() {
 
 export function wipeStatSheet() {
   try {
-    localStorage.removeItem(SHEET_KEY);
+    localStorage.removeItem(scopedKey(SHEET_KEY));
   } catch {
     /* ignore */
   }
