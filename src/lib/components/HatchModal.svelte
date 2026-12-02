@@ -1,130 +1,212 @@
 <script>
-  // HatchModal — your little guy's egg. Shows the pet's URL + QR so you can
-  // open it on your phone and "Add to Home Screen" — the pet installs as its
-  // own tiny app (the manifest + icons regenerate from the URL itself).
+  // HatchModal — your little guy's egg. Name it, watch the URL + QR live-update,
+  // and open on phone + "Add to Home Screen" to install it as its own tiny app.
   import { createEventDispatcher } from "svelte";
+  import { browser } from "$app/environment";
+  import Modal from "./Modal.svelte";
+  import { encodePetConfig } from "$lib/petCodec.js";
+  import { GREMLIN_NAMES } from "$lib/soul/snacks.js";
+  import { play } from "$lib/soundService.js";
 
   export let open = false;
-  export let url = "";
-  export let name = "";
+  export let state = null;
+  export let initialName = "";
 
   const dispatch = createEventDispatcher();
   let copied = false;
+  let petName = "";
+  let wasOpen = false;
 
+  // Seed name once each time the modal opens
+  $: if (open && !wasOpen) {
+    wasOpen = true;
+    petName =
+      initialName || GREMLIN_NAMES[(Math.random() * GREMLIN_NAMES.length) | 0];
+  } else if (!open && wasOpen) {
+    wasOpen = false;
+  }
+
+  $: origin = browser ? location.origin : "https://iconmakeit.app";
+  $: petId = open && state ? encodePetConfig(state, petName.trim()) : "";
+  $: url = petId ? `${origin}/pet/${petId}` : "";
   $: qr = url
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`
     : "";
 
+  function rollName() {
+    play("click");
+    const pool = GREMLIN_NAMES.filter((n) => n !== petName);
+    petName = pool[(Math.random() * pool.length) | 0] || "Gubbins";
+  }
+
   async function copy() {
+    if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
+      play("click");
       copied = true;
       setTimeout(() => (copied = false), 1800);
     } catch {
       /* ignore */
     }
   }
+
   function close() {
     dispatch("close");
   }
 </script>
 
-<svelte:window on:keydown={(e) => open && e.key === "Escape" && close()} />
+<Modal
+  {open}
+  labelledby="hatch-title"
+  maxWidth="26rem"
+  scrollable={true}
+  on:close={close}
+>
+  <div class="hatch-body">
+    <h2 id="hatch-title">
+      <span aria-hidden="true">🐣</span>
+      {petName.trim() ? `${petName.trim()} hatched!` : "your pet hatched!"}
+    </h2>
+    <p class="sub">
+      this link is the whole pet — open on mobile and add to home screen to keep
+      them on your dock.
+    </p>
 
-{#if open}
-  <!-- click-to-close only fires on the scrim itself, so the card needs no
-       stopPropagation click handler (keeps the dialog a11y-clean) -->
-  <div
-    class="scrim"
-    on:click={(e) => e.target === e.currentTarget && close()}
-    role="presentation"
-  >
-    <div class="card" role="dialog" aria-modal="true" aria-label="Your hatched pet" tabindex="-1">
-      <h2>🐣 {name ? `${name} hatched!` : "your pet hatched!"}</h2>
-      <p class="sub">
-        this link IS the pet — no account, no upload. open it on your phone and
-        “add to home screen” to install him as his own little app.
-      </p>
+    <div class="name-row">
+      <label class="sr-only" for="hatch-pet-name">Name your pet</label>
+      <input
+        id="hatch-pet-name"
+        type="text"
+        maxlength="24"
+        bind:value={petName}
+        placeholder="name your critter…"
+        autocomplete="off"
+      />
+      <button type="button" class="btn btn-sm" on:click={rollName}>
+        roll name
+      </button>
+    </div>
 
-      {#if qr}
-        <img class="qr" src={qr} alt="QR code linking to your pet" width="220" height="220" />
-      {/if}
+    {#if qr}
+      <img
+        class="qr"
+        src={qr}
+        alt="QR code linking to your pet"
+        width="200"
+        height="200"
+      />
+    {/if}
 
-      <div class="linkrow">
-        <input readonly value={url} aria-label="Pet link" on:focus={(e) => e.currentTarget.select()} />
-        <button type="button" class="btn btn-magic" on:click={copy}>
-          {copied ? "copied!" : "copy"}
-        </button>
-      </div>
+    <div class="linkrow">
+      <input
+        readonly
+        value={url}
+        aria-label="Pet link"
+        on:focus={(e) => e.currentTarget.select()}
+      />
+      <button type="button" class="btn btn-magic btn-sm" on:click={copy}>
+        {copied ? "copied!" : "copy"}
+      </button>
+    </div>
 
-      <div class="actions">
-        <a class="btn btn-primary" href={url} target="_blank" rel="noopener">visit him</a>
-        <button type="button" class="btn btn-ghost" on:click={close}>done</button>
-      </div>
+    <div class="actions">
+      <a class="btn btn-primary" href={url} target="_blank" rel="noopener">
+        visit {petName.trim() || "pet"}
+      </a>
+      <button type="button" class="btn btn-ghost" on:click={close}>done</button>
     </div>
   </div>
-{/if}
+</Modal>
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(43, 36, 64, 0.4);
-    backdrop-filter: blur(4px);
-    display: grid;
-    place-items: center;
-    z-index: 40;
-    padding: var(--sp-4);
-  }
-  .card {
-    background: var(--color-white-solid);
-    border: var(--border-panel) solid var(--color-ink);
-    border-radius: var(--radius-2xl);
-    box-shadow: 0 6px 0 0 var(--color-ink);
-    padding: var(--sp-5);
-    max-width: 420px;
-    width: 100%;
+  .hatch-body {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--sp-3);
     text-align: center;
+    padding-top: var(--sp-1);
   }
+
   h2 {
     margin: 0;
-    font-size: 1.2rem;
+    padding: 0 var(--sp-5);
+    font-size: 1.25rem;
     font-weight: var(--fw-heavy);
     color: var(--color-ink);
   }
+
   .sub {
     margin: 0;
     font-size: var(--text-body);
     color: var(--color-ink-muted);
     line-height: 1.45;
   }
+
+  .name-row {
+    display: flex;
+    gap: var(--sp-2);
+    width: 100%;
+    align-items: center;
+  }
+
+  .name-row input {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 var(--sp-3);
+    border: var(--border-chip) solid var(--color-ink);
+    border-radius: var(--radius-full);
+    font-size: var(--text-body);
+    font-weight: var(--fw-label);
+    color: var(--color-ink);
+    background: var(--color-white);
+  }
+
+  .name-row input:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(124, 92, 219, 0.28);
+  }
+
   .qr {
     border: var(--border-chip) solid var(--color-ink);
     border-radius: var(--radius-lg);
     background: var(--color-white);
   }
+
   .linkrow {
     display: flex;
     gap: var(--sp-2);
     width: 100%;
+    align-items: center;
   }
+
   .linkrow input {
     flex: 1;
     min-width: 0;
-    min-height: 44px;
+    min-height: 38px;
     padding: 0 var(--sp-3);
     border: var(--border-chip) solid var(--color-ink-ghost);
     border-radius: var(--radius-full);
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     color: var(--color-ink-muted);
     background: var(--color-lavender-pale);
   }
+
   .actions {
     display: flex;
     gap: var(--sp-2);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 </style>

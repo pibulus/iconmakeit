@@ -2,13 +2,6 @@
   // ===================================================================
   // /pet/<id> — a hatched glitch pet, living at its own URL.
   // ===================================================================
-  //
-  // The whole pet is encoded in the URL (petCodec.js) — no accounts, no
-  // database. This page rebuilds the body (shape contract), dresses it,
-  // and wakes the SAME soul the studio uses. Installed via the manifest
-  // it becomes a little home-screen creature. Always alive — there is no
-  // design panel here, just the pet.
-
   import { onMount, onDestroy, tick } from "svelte";
 
   import {
@@ -21,15 +14,19 @@
   import { paletteFromStops } from "$lib/mascotThemes";
   import { buildShapeContract } from "$lib/shapeEngine.js";
   import { patchState } from "$lib/iconState.js";
-  import { play } from "$lib/soundService.js";
+  import { playBoop, soundEnabled, toggleSound } from "$lib/soundService.js";
   import { imageColour } from "$lib/imageColour.js";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
+  import BrainDrawer from "$lib/soul/BrainDrawer.svelte";
+  import { SNACKS } from "$lib/soul/snacks.js";
   import {
     alive,
     wake,
     sleep,
     pokeSoul,
     feedSoul,
+    feedSnack,
+    zapChaos,
     tellSoul,
     moodStore,
   } from "$lib/soul/soul.js";
@@ -51,6 +48,8 @@
   let defsEl;
   let stageAnchors = null;
   let utterance = "";
+  let showSnacks = false;
+  let showBrain = false;
 
   function sendTalk() {
     const t = utterance.trim();
@@ -59,29 +58,40 @@
     tellSoul(t);
   }
 
-  // feed by dropping an image — same joy as the studio stage; he flashes the
-  // colour of what he ate.
-  async function handleDrop(e) {
-    e.preventDefault();
-    const imgs = [...(e.dataTransfer?.files || [])].filter((f) =>
-      f.type.startsWith("image/"),
-    );
+  async function feedFiles(files) {
+    const imgs = [...(files || [])].filter((f) => f.type?.startsWith("image/"));
     for (const f of imgs) {
       const taste = await imageColour(f).catch(() => ({
         name: "colourful",
         hex: null,
       }));
+      mascot?.react?.(1);
       mascot?.pulse?.();
       feedSoul(taste.name, taste.hex);
     }
   }
 
+  async function handleDrop(e) {
+    e.preventDefault();
+    await feedFiles(e.dataTransfer?.files);
+  }
+
+  async function handleFileInput(e) {
+    const input = e.currentTarget;
+    await feedFiles(input?.files);
+    if (input) input.value = "";
+  }
+
+  function giveSnack(snack) {
+    mascot?.react?.(1);
+    mascot?.pulse?.();
+    feedSnack(snack);
+  }
+
   onMount(async () => {
-    // seed the shared iconState with this pet's body — the soul reads it for
-    // self-description, traits, and colour identity.
     patchState({
       shape: isGhost ? null : cfg.shape,
-      character: isGhost ? "ghost" : "ghost",
+      character: "ghost",
       contractSvg: contractSvg || null,
       renderSvg: null,
       source: null,
@@ -115,7 +125,7 @@
       }
     }
 
-    wake(); // he's a pet — he's ALWAYS alive here
+    wake({ scopeId: data.id, petName: cfg.name });
   });
 
   onDestroy(() => {
@@ -135,7 +145,6 @@
   <meta name="theme-color" content="#f6f2fc" />
 </svelte:head>
 
-<!-- inline contract defs — the Mascot's <use href="#mascot-*"> resolves here -->
 {#if contractInner}
   <svg
     bind:this={defsEl}
@@ -155,11 +164,37 @@
   on:dragover|preventDefault
   on:drop={handleDrop}
 >
-  {#if cfg.name}
-    <h1 class="pet-name">{cfg.name}</h1>
-  {/if}
+  <header class="pet-top">
+    <h1 class="pet-name">{cfg.name || "little guy"}</h1>
+    <div class="pet-status-pills">
+      {#if $alive && $moodStore}
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm mood-chip"
+          class:active={showBrain}
+          on:click={() => (showBrain = !showBrain)}
+          aria-pressed={showBrain}
+          title="Peek inside their head"
+        >
+          <span aria-hidden="true">🧠</span>
+          {$moodStore.name}
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm sound-chip"
+        on:click={toggleSound}
+        aria-pressed={$soundEnabled}
+        aria-label={$soundEnabled ? "Mute sounds" : "Enable sounds"}
+        title={$soundEnabled ? "Sound on" : "Sound muted"}
+      >
+        {$soundEnabled ? "🔊" : "🔇"}
+      </button>
+    </div>
+  </header>
 
   <div class="stage">
+    <div class="stage-glow" aria-hidden="true"></div>
     <div class="bounce-wrap">
       <div class="mascot-box">
         <Mascot
@@ -174,7 +209,7 @@
           behavior={cfg.behavior}
           ariaLabel={cfg.name || "your pet"}
           on:activate={(e) => {
-            play(e.detail?.side === "left" ? "boopL" : "boopR");
+            playBoop(e.detail?.side, $moodStore?.name);
             pokeSoul();
           }}
         />
@@ -185,28 +220,84 @@
   </div>
 
   {#if $alive}
-    <div class="talk">
-      <input
-        bind:value={utterance}
-        on:keydown={(e) => e.key === "Enter" && sendTalk()}
-        placeholder="say something…"
-        aria-label="Say something to your pet"
-        autocomplete="off"
-      />
-      <button type="button" class="btn btn-magic" on:click={sendTalk}
-        >say</button
-      >
+    <div class="toy-controls">
+      <div class="talk">
+        <input
+          bind:value={utterance}
+          on:keydown={(e) => e.key === "Enter" && sendTalk()}
+          placeholder="say something…"
+          aria-label="Say something to your pet"
+          autocomplete="off"
+        />
+        <button type="button" class="btn btn-magic say-btn" on:click={sendTalk}>
+          say
+        </button>
+      </div>
+
+      <div class="toy-actions">
+        <button
+          type="button"
+          class="btn btn-sm"
+          class:pill-active={showSnacks}
+          on:click={() => (showSnacks = !showSnacks)}
+          aria-pressed={showSnacks}
+        >
+          Feed snack
+        </button>
+        <button type="button" class="btn btn-sm" on:click={zapChaos}>
+          Zap chaos
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          class:pill-active={showBrain}
+          on:click={() => (showBrain = !showBrain)}
+          aria-pressed={showBrain}
+        >
+          Brain
+        </button>
+      </div>
+
+      {#if showSnacks}
+        <div class="snack-tray" role="group" aria-label="Snack tray">
+          {#each SNACKS as snack (snack.id)}
+            <button
+              type="button"
+              class="snack-chip"
+              on:click={() => giveSnack(snack)}
+            >
+              <span
+                class="snack-dot"
+                style="background:{snack.hex}"
+                aria-hidden="true"
+              ></span>
+              <span>{snack.name}</span>
+            </button>
+          {/each}
+          <label class="snack-chip snack-photo">
+            <input
+              type="file"
+              accept="image/*"
+              class="sr-only"
+              on:change={handleFileInput}
+            />
+            <span>feed photo</span>
+          </label>
+        </div>
+      {/if}
+
+      {#if showBrain}
+        <BrainDrawer />
+      {/if}
     </div>
-    <p class="hint">
-      poke · talk · drop an image to feed
-      {#if $moodStore}<span class="mood">· feeling {$moodStore.name}</span>{/if}
-    </p>
+
+    <p class="hint">Poke, drag to stretch, feed a snack, or drop any image</p>
   {/if}
 
   <footer class="credit">
-    <a href="/"
-      >hatch your own at iconmakeit.app <span aria-hidden="true">🐣</span></a
-    >
+    <a href="/">
+      hatch your own at iconmakeit.app <span aria-hidden="true">🐣</span>
+    </a>
   </footer>
 </main>
 
@@ -218,7 +309,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--sp-4);
-    padding: var(--sp-5);
+    padding: var(--sp-5) var(--sp-4);
     box-sizing: border-box;
     background:
       radial-gradient(
@@ -234,21 +325,74 @@
       var(--ds-bg);
   }
 
+  .pet-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    width: min(390px, 100%);
+  }
+
   .pet-name {
     margin: 0;
-    font-size: 1.4rem;
+    font-size: 1.5rem;
     font-weight: var(--fw-heavy);
     color: var(--color-ink);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+    text-align: center;
+  }
+
+  .pet-status-pills {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .mood-chip {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    text-transform: lowercase;
+  }
+
+  .mood-chip.active {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+    background: var(--color-purple-mist);
+  }
+
+  .sound-chip {
+    min-width: 40px;
+    padding: 0 var(--sp-2);
   }
 
   .stage {
     position: relative;
     display: grid;
     place-items: center;
-    width: min(420px, 88vw);
+    width: min(380px, 86vw);
     aspect-ratio: 1 / 1;
+    border-radius: var(--radius-2xl);
+    background: var(--color-white-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: var(--border-stage) solid rgba(147, 51, 234, 0.18);
+    box-shadow: var(--shadow-stage);
   }
+
+  .stage-glow {
+    position: absolute;
+    inset: 16%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      var(--color-pink-soft),
+      transparent 68%
+    );
+    filter: blur(12px);
+    pointer-events: none;
+  }
+
   .bounce-wrap {
     position: relative;
     display: grid;
@@ -259,16 +403,18 @@
     will-change: transform;
     pointer-events: none;
   }
+
   .bounce-wrap :global(.mascot-container) {
     pointer-events: auto;
   }
+
   .mascot-box {
     position: relative;
-    width: 82%;
-    height: 82%;
+    width: 72%;
+    height: 72%;
+    margin-top: 26px;
   }
 
-  /* floater ring — same classes creatureFx targets on the studio stage */
   .flayer {
     position: absolute;
     inset: 0;
@@ -276,6 +422,7 @@
     pointer-events: none;
     z-index: 4;
   }
+
   .flayer :global(.float) {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -283,47 +430,61 @@
     pointer-events: none;
     will-change: transform, opacity;
     text-shadow:
-      0 1px 0 var(--ds-bg, #f6f2fc),
-      0 0 4px var(--ds-bg, #f6f2fc);
+      0 1px 0 var(--ds-bg),
+      0 0 4px var(--ds-bg);
     animation: floatlife var(--life, 2000ms) ease-out forwards;
   }
+
   .flayer :global(.float.emote) {
     font-size: 19px;
     color: var(--color-purple-mid);
     white-space: nowrap;
   }
+
   .flayer :global(.float.glitch) {
     font-size: 15px;
-    color: #d11e87;
+    color: var(--color-pink-dark);
     letter-spacing: 2px;
     white-space: nowrap;
   }
+
   @keyframes floatlife {
     0% {
       opacity: 0;
       transform: translate(-50%, -50%) scale(0.7);
     }
-    12% {
+    18% {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      transform: translate(-50%, -50%)
+        translate(calc(var(--dx, 0px) * 0.25), calc(var(--dy, -22px) * 0.25))
+        scale(1) rotate(var(--rot, 0deg));
     }
     100% {
       opacity: 0;
-      transform: translate(
-          calc(-50% + var(--dx, 0px)),
-          calc(-50% + var(--dy, -22px))
-        )
-        rotate(var(--rot, 0deg)) scale(0.92);
+      transform: translate(-50%, -50%)
+        translate(var(--dx, 0px), var(--dy, -22px)) rotate(var(--rot, 0deg))
+        scale(0.92);
     }
+  }
+
+  .toy-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-3);
+    width: min(380px, 100%);
   }
 
   .talk {
     display: flex;
     gap: var(--sp-2);
     justify-content: center;
+    width: 100%;
   }
+
   .talk input {
-    flex: 0 1 260px;
+    flex: 1 1 auto;
+    min-width: 0;
     min-height: 44px;
     padding: 0 var(--sp-4);
     border: var(--border-chip) solid var(--color-ink);
@@ -333,9 +494,90 @@
     background: var(--color-white-solid);
     color: var(--color-ink);
   }
+
   .talk input:focus {
     outline: none;
     box-shadow: 0 0 0 3px rgba(124, 92, 219, 0.28);
+  }
+
+  .say-btn {
+    padding: 0 var(--sp-4);
+  }
+
+  .toy-actions {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .pill-active {
+    background: var(--color-butter);
+  }
+
+  .snack-tray {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--sp-3);
+    background: var(--color-cream);
+    border: var(--border-chip) solid var(--color-ink);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 3px 0 0 var(--color-ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    justify-content: center;
+  }
+
+  .snack-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 4px 11px;
+    border-radius: var(--radius-full);
+    border: 2px solid var(--color-ink);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: var(--fw-label);
+    cursor: pointer;
+    box-shadow: 0 2px 0 0 var(--color-ink);
+    transition:
+      transform var(--t-fast),
+      box-shadow var(--t-fast);
+  }
+
+  .snack-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 0 var(--color-ink);
+  }
+
+  .snack-chip:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 0 var(--color-ink);
+  }
+
+  .snack-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1.5px solid var(--color-ink);
+    flex-shrink: 0;
+  }
+
+  .snack-photo {
+    background: var(--color-lavender-pale);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .hint {
@@ -343,21 +585,32 @@
     font-size: var(--text-hint);
     font-weight: var(--fw-body);
     color: var(--color-ink-ghost);
-  }
-  .mood {
-    font-family: ui-monospace, monospace;
+    text-align: center;
   }
 
   .credit {
-    margin-top: var(--sp-3);
+    margin-top: var(--sp-2);
   }
+
   .credit a {
     font-size: var(--text-hint);
     font-weight: var(--fw-body);
     color: var(--color-ink-faint);
     text-decoration: none;
   }
+
   .credit a:hover {
     color: var(--color-purple);
+  }
+
+  @media (max-width: 520px) {
+    .stage {
+      width: min(300px, 84vw);
+    }
+    .mascot-box {
+      width: 68%;
+      height: 68%;
+      margin-top: 24px;
+    }
   }
 </style>

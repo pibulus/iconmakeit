@@ -24,25 +24,33 @@
   import ContributorModal from "$lib/components/ContributorModal.svelte";
   import AboutModal from "$lib/components/AboutModal.svelte";
   import HatchModal from "$lib/components/HatchModal.svelte";
-  import { encodePetConfig } from "$lib/petCodec.js";
+  import { GREMLIN_NAMES } from "$lib/soul/snacks.js";
   import {
     Mascot,
     setTheme as setEngineTheme,
     CHARACTERS,
     autoAnchors,
   } from "$lib/components/mascot";
-  import { iconState, shuffleState } from "$lib/iconState";
+  import { iconState, shuffleState, gremlinizeState } from "$lib/iconState";
   import { isSupporter } from "$lib/supporterService.js";
-  import { play } from "$lib/soundService.js";
+  import { play, playBoop, playMutate, playHatch } from "$lib/soundService.js";
   import SoulStage from "$lib/soul/SoulStage.svelte";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
-  import { alive, pokeSoul, feedSoul } from "$lib/soul/soul.js";
+  import { alive, moodStore, pokeSoul, feedSoul } from "$lib/soul/soul.js";
   import { imageColour } from "$lib/imageColour.js";
 
   function handleShuffle() {
     shuffleState();
-    setEngineTheme($iconState.theme); // keep the live mascot recolour in sync
+    setEngineTheme($iconState.theme);
     play("select");
+    mascot?.pulse();
+  }
+
+  function handleGremlinize() {
+    gremlinizeState();
+    setEngineTheme($iconState.theme);
+    playMutate();
+    mascot?.react?.(1.4);
     mascot?.pulse();
   }
 
@@ -82,13 +90,17 @@
 
   // Hatch — encode the current design into a pet URL (the URL IS the pet).
   let showHatch = false;
-  let hatchUrl = "";
+  let hatchInitialName = "";
   function handleHatch() {
-    if (!$iconState.shape) return;
-    const id = encodePetConfig($iconState, $iconState.shape.base);
-    hatchUrl = `${location.origin}/pet/${id}`;
+    const canHatch = !!(
+      $iconState.shape ||
+      (!$iconState.contractSvg && $iconState.character === "ghost")
+    );
+    if (!canHatch) return;
+    hatchInitialName =
+      GREMLIN_NAMES[(Math.random() * GREMLIN_NAMES.length) | 0];
     showHatch = true;
-    play("success");
+    playHatch();
   }
 
   // Map a named theme to gradient stops for baking templates/recoloured icons.
@@ -281,7 +293,8 @@
         "@type": "Offer",
         price: "9",
         priceCurrency: "AUD",
-        description: "Contributor: download the full icon set, trace PNGs, custom colours.",
+        description:
+          "Contributor: download the full icon set, trace PNGs, custom colours.",
       },
     ],
     author: { "@type": "Person", name: "Pablo Alvarado" },
@@ -341,7 +354,7 @@
               behavior={$iconState.behavior}
               ariaLabel="Your mascot"
               on:activate={(e) => {
-                play(e.detail?.side === "left" ? "boopL" : "boopR");
+                playBoop(e.detail?.side, $moodStore?.name);
                 pokeSoul();
               }}
             />
@@ -356,21 +369,29 @@
       <SoulBubble />
     </div>
 
-    <!-- control strip: life toggle + surprise share one row & one language;
-         the talk row / brain panel appear below it while alive -->
+    <!-- control strip: life toggle + surprise + gremlinize share one row;
+         the talk row / brain drawer appear below it while alive -->
     <div class="stage-controls">
       <SoulStage>
         <button type="button" class="btn" on:click={handleShuffle}>
           <span aria-hidden="true">🎲</span> Surprise me
+        </button>
+        <button
+          type="button"
+          class="btn"
+          on:click={handleGremlinize}
+          title="Crank up the wonk, eyes, and chaos"
+        >
+          <span aria-hidden="true">👾</span> Gremlinize
         </button>
       </SoulStage>
     </div>
 
     <p class="hint">
       {#if $alive}
-        Poke him · talk to him · drop an image to feed him
+        Poke, drag to stretch, talk, or drop an image to feed
       {:else}
-        Tap the mascot to make him wiggle
+        Tap to make them wiggle
       {/if}
     </p>
 
@@ -403,12 +424,15 @@
   </div>
 </div>
 
-<ContributorModal open={showContributor} on:close={() => (showContributor = false)} />
+<ContributorModal
+  open={showContributor}
+  on:close={() => (showContributor = false)}
+/>
 <AboutModal open={showAbout} on:close={() => (showAbout = false)} />
 <HatchModal
   open={showHatch}
-  url={hatchUrl}
-  name={$iconState.shape?.base || ""}
+  state={$iconState}
+  initialName={hatchInitialName}
   on:close={() => (showHatch = false)}
 />
 
@@ -427,10 +451,10 @@
   /* ── Page shell ── */
   .page {
     display: flex;
-    gap: var(--sp-5);          /* 24px */
+    gap: var(--sp-5); /* 24px */
     min-height: 100dvh;
     height: 100dvh;
-    padding: var(--sp-5);      /* 24px */
+    padding: var(--sp-5); /* 24px */
     box-sizing: border-box;
     align-items: stretch;
     background:
@@ -451,13 +475,19 @@
   .stage-wrap {
     flex: 1 1 auto;
     min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     align-items: center;
-    /* Masthead at top, then stage + hint centred in remaining space */
-    justify-content: center;
-    gap: var(--sp-4);           /* 16px */
+    gap: var(--sp-4); /* 16px */
     padding: var(--sp-3) var(--sp-4);
+  }
+  .stage-wrap > :global(:first-child) {
+    margin-top: auto;
+  }
+  .stage-wrap > :global(:last-child) {
+    margin-bottom: auto;
   }
   .stage-wrap:focus {
     outline: none;
@@ -494,7 +524,7 @@
     transform: scale(1.012);
     box-shadow:
       0 32px 80px -20px rgba(147, 51, 234, 0.38),
-      0 12px 32px -8px  rgba(147, 51, 234, 0.2);
+      0 12px 32px -8px rgba(147, 51, 234, 0.2);
   }
 
   /* Atmospheric glow behind the mascot */
@@ -513,8 +543,14 @@
     animation: glow-breathe 6s ease-in-out infinite alternate;
   }
   @keyframes glow-breathe {
-    from { opacity: 0.65; transform: scale(0.96); }
-    to   { opacity: 1.0;  transform: scale(1.04); }
+    from {
+      opacity: 0.65;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.04);
+    }
   }
 
   /* Bounce wrapper — the alive-mode spring writes transform here. Sized to the
@@ -525,8 +561,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: min(400px, 58vw);
-    height: min(400px, 58vw);
+    width: 100%;
+    height: 100%;
     transform-origin: center bottom;
     will-change: transform;
     pointer-events: none; /* clicks pass through the wrapper… */
@@ -537,8 +573,9 @@
 
   .mascot-box {
     position: relative;
-    width: 78%;
-    height: 78%;
+    width: 72%;
+    height: 72%;
+    margin-top: 28px;
   }
 
   /* ── Floater layer — words/kaomoji/glitch drift in a ring around the body.
@@ -633,23 +670,29 @@
     margin-top: var(--sp-3, 12px);
   }
 
-  /* ── Control strip below the stage (life toggle + surprise + talk) ── */
+  /* ── Control strip below the stage (life toggle + surprise + gremlinize + talk) ── */
   .stage-controls {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0;              /* rows manage their own rhythm */
-    width: min(400px, 58vw);
+    gap: 0; /* rows manage their own rhythm */
+    width: min(480px, 100%);
   }
 
   @keyframes fadein-up {
-    from { opacity: 0; transform: translateY(4px); }
-    to   { opacity: 1; transform: translateY(0);   }
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   /* ── RIGHT column: panel ── */
   .panel-col {
-    flex: 0 0 352px;   /* 352 = 22 × 16 — tighter for better stage/panel ratio */
+    flex: 0 0 352px; /* 352 = 22 × 16 — tighter for better stage/panel ratio */
     width: 352px;
     height: 100%;
     min-height: 0;
@@ -659,10 +702,10 @@
   .toast {
     position: fixed;
     left: 50%;
-    bottom: var(--sp-5);        /* 24px */
+    bottom: var(--sp-5); /* 24px */
     transform: translateX(-50%);
     z-index: 50;
-    padding: var(--sp-2) var(--sp-4);   /* 8px 16px */
+    padding: var(--sp-2) var(--sp-4); /* 8px 16px */
     border-radius: var(--radius-full);
     background: var(--color-ink);
     color: var(--color-white);
@@ -686,15 +729,25 @@
     }
     to {
       opacity: 1;
-      transform: translate(-50%, 0)    scale(1);
+      transform: translate(-50%, 0) scale(1);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .toast      { animation: none; }
-    .hint       { animation: none; }
-    .stage-glow { animation: none; }
-    .stage      { transition: box-shadow var(--t-slow); }
-    .stage:hover { transform: none; }
+    .toast {
+      animation: none;
+    }
+    .hint {
+      animation: none;
+    }
+    .stage-glow {
+      animation: none;
+    }
+    .stage {
+      transition: box-shadow var(--t-slow);
+    }
+    .stage:hover {
+      transform: none;
+    }
   }
 
   /* ── MOBILE: stack under stage ── */
@@ -703,15 +756,20 @@
       flex-direction: column;
       height: auto;
       min-height: 100dvh;
-      padding: var(--sp-4);      /* 16px */
+      padding: var(--sp-4); /* 16px */
       gap: var(--sp-4);
     }
     .stage-wrap {
       padding: var(--sp-2) 0;
-      gap: var(--sp-3);          /* 12px */
+      gap: var(--sp-3); /* 12px */
     }
     .stage {
-      width: min(260px, 72vw);
+      width: min(290px, 80vw);
+    }
+    .mascot-box {
+      width: 68%;
+      height: 68%;
+      margin-top: 26px;
     }
     .panel-col {
       flex: 1 1 auto;

@@ -97,7 +97,8 @@
   // Live shape params — seeded from the active shape or the "round" base.
   let shapeBase = $iconState.shape?.base ?? "round";
   let params = {
-    roundness: $iconState.shape?.roundness ?? BASE_SHAPES_DEF("round").roundness,
+    roundness:
+      $iconState.shape?.roundness ?? BASE_SHAPES_DEF("round").roundness,
     squish: $iconState.shape?.squish ?? BASE_SHAPES_DEF("round").squish,
     wonk: $iconState.shape?.wonk ?? BASE_SHAPES_DEF("round").wonk,
     points: $iconState.shape?.points ?? 5,
@@ -128,14 +129,15 @@
   $: usingShape = !!$iconState.shape;
   // The ghost character also counts as a "base" selection (highlighted chip, no
   // morph sliders) even though it isn't a generated shape.
-  $: usingGhost = !$iconState.shape && $iconState.character === GHOST_BASE && !$iconState.contractSvg;
+  $: usingGhost =
+    !$iconState.shape &&
+    $iconState.character === GHOST_BASE &&
+    !$iconState.contractSvg;
   $: selectedBase = usingShape ? shapeBase : usingGhost ? GHOST_BASE : null;
   // Which sliders this shape exposes, with per-shape label overrides.
-  $: activeSliders = (BASE_SHAPES_DEF(shapeBase).sliders ?? [
-    "roundness",
-    "squish",
-    "wonk",
-  ]).map((id) => ({
+  $: activeSliders = (
+    BASE_SHAPES_DEF(shapeBase).sliders ?? ["roundness", "squish", "wonk"]
+  ).map((id) => ({
     id,
     ...SLIDER_DEFS[id],
     label: BASE_SHAPES_DEF(shapeBase).labels?.[id] ?? SLIDER_DEFS[id].label,
@@ -156,7 +158,10 @@
   function pushShape() {
     const kind = BASE_SHAPES_DEF(shapeBase).kind ?? "super";
     const shape = { base: shapeBase, kind, ...params, eyes };
-    setShape({ shape, contractSvg: buildShapeContract({ kind, ...params, eyes }) });
+    setShape({
+      shape,
+      contractSvg: buildShapeContract({ kind, ...params, eyes }),
+    });
   }
 
   function pickBase(base) {
@@ -272,6 +277,10 @@
   // --- export ----------------------------------------------------------------
   // Prefer the standalone render SVG (gradient baked in); fall back to contract.
   $: exportSvg = $iconState.renderSvg || $iconState.contractSvg || "";
+  $: canHatch = !!(
+    $iconState.shape ||
+    (!$iconState.contractSvg && $iconState.character === GHOST_BASE)
+  );
 
   function onCopy() {
     dispatch("copy", { svg: exportSvg });
@@ -287,7 +296,6 @@
 
 <aside class="panel">
   <div class="panel-inner">
-
     <!-- ── STEP 1: PICK YOUR STARTING POINT ── -->
     <section class="block">
       <div class="step-heading">
@@ -297,7 +305,6 @@
 
       <!-- Three on-ramps inside a single grouped card -->
       <div class="onramps">
-
         <!-- On-ramp A: upload a drawing -->
         <div class="onramp-slot" class:onramp-active={usingTraced}>
           <p class="onramp-label">Your drawing</p>
@@ -305,7 +312,8 @@
             locked={!$isSupporter}
             on:file={onFile}
             on:traced={onTraced}
-            on:locked={() => dispatch("requireContributor", { feature: "trace" })}
+            on:locked={() =>
+              dispatch("requireContributor", { feature: "trace" })}
           />
           {#if usingTraced}
             <button
@@ -373,7 +381,6 @@
             </div>
           {/if}
         </div>
-
       </div>
     </section>
 
@@ -417,31 +424,65 @@
           </div>
           <label class="morph-row">
             <span>Size</span>
-            <input type="range" class="ds-range" min="0.6" max="1.6" step="0.02"
+            <input
+              type="range"
+              class="ds-range"
+              min="0.6"
+              max="1.6"
+              step="0.02"
               value={$iconState.accessoryScale}
               aria-valuetext={`${Math.round($iconState.accessoryScale * 100)}%`}
-              on:input={(e) => setAccessoryScale(parseFloat(e.currentTarget.value))} />
+              on:input={(e) =>
+                setAccessoryScale(parseFloat(e.currentTarget.value))}
+            />
           </label>
           <label class="morph-row">
             <span>X</span>
-            <input type="range" class="ds-range" min="-260" max="260" step="4"
+            <input
+              type="range"
+              class="ds-range"
+              min="-260"
+              max="260"
+              step="4"
               value={$iconState.accessoryX}
               aria-valuetext={`${$iconState.accessoryX}`}
-              on:input={(e) => setAccessoryPlacement({ accessoryX: parseFloat(e.currentTarget.value) })} />
+              on:input={(e) =>
+                setAccessoryPlacement({
+                  accessoryX: parseFloat(e.currentTarget.value),
+                })}
+            />
           </label>
           <label class="morph-row">
             <span>Y</span>
-            <input type="range" class="ds-range" min="-260" max="260" step="4"
+            <input
+              type="range"
+              class="ds-range"
+              min="-260"
+              max="260"
+              step="4"
               value={$iconState.accessoryY}
               aria-valuetext={`${$iconState.accessoryY}`}
-              on:input={(e) => setAccessoryPlacement({ accessoryY: parseFloat(e.currentTarget.value) })} />
+              on:input={(e) =>
+                setAccessoryPlacement({
+                  accessoryY: parseFloat(e.currentTarget.value),
+                })}
+            />
           </label>
           <label class="morph-row">
             <span>Rotate</span>
-            <input type="range" class="ds-range" min="-45" max="45" step="1"
+            <input
+              type="range"
+              class="ds-range"
+              min="-45"
+              max="45"
+              step="1"
               value={$iconState.accessoryRotate}
               aria-valuetext={`${$iconState.accessoryRotate}°`}
-              on:input={(e) => setAccessoryPlacement({ accessoryRotate: parseFloat(e.currentTarget.value) })} />
+              on:input={(e) =>
+                setAccessoryPlacement({
+                  accessoryRotate: parseFloat(e.currentTarget.value),
+                })}
+            />
           </label>
         </div>
       {/if}
@@ -452,14 +493,19 @@
         options={themes}
         value={usingCustomGradient ? null : $iconState.theme}
         columns={2}
-        on:change={(e) => { play("click"); setTheme(e.detail); }}
+        on:change={(e) => {
+          play("click");
+          setTheme(e.detail);
+        }}
       />
 
       <!-- Custom colours (Contributor perk) -->
       <div class="custom-gradient" class:on={usingCustomGradient}>
         <span class="custom-label">
           Custom colours
-          {#if !$isSupporter}<span class="lock-tag"><span aria-hidden="true">💜</span> Contributor</span>{/if}
+          {#if !$isSupporter}<span class="lock-tag"
+              ><span aria-hidden="true">💜</span> Contributor</span
+            >{/if}
         </span>
         <div class="swatches">
           <label class="swatch">
@@ -513,7 +559,9 @@
           class="btn btn-primary export-btn"
           on:click={onDownload}
           disabled={!exportSvg}
-          title={exportSvg ? "Download the full icon set (PNG + SVG, all sizes)" : "Pick a starting point first"}
+          title={exportSvg
+            ? "Download the full icon set (PNG + SVG, all sizes)"
+            : "Pick a starting point first"}
         >
           Download icon set
         </button>
@@ -522,7 +570,9 @@
           class="btn export-btn"
           on:click={onCopy}
           disabled={!exportSvg}
-          title={exportSvg ? "Copy the SVG contract to your clipboard" : "Pick a starting point first"}
+          title={exportSvg
+            ? "Copy the SVG contract to your clipboard"
+            : "Pick a starting point first"}
         >
           Copy SVG
         </button>
@@ -530,10 +580,10 @@
           type="button"
           class="btn btn-magic export-btn"
           on:click={() => dispatch("hatch")}
-          disabled={!$iconState.shape}
-          title={$iconState.shape
-            ? "Get a link that IS your pet — install him as his own little app"
-            : "Pets hatch from generated shapes (pick one in step 1)"}
+          disabled={!canHatch}
+          title={canHatch
+            ? "Get a link that IS your pet — install them as their own little app"
+            : "Pets hatch from shapes or Ghost (pick one in step 1)"}
         >
           <span aria-hidden="true">🐣</span> Hatch as pet app
         </button>
@@ -542,7 +592,6 @@
         <p class="export-hint">Finish step 1 to unlock export.</p>
       {/if}
     </section>
-
   </div>
 </aside>
 
@@ -579,15 +628,15 @@
   .panel-inner {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-3);           /* 12px — tighter rhythm between sections */
-    padding: var(--sp-4) var(--sp-3);  /* 16px vertical, 12px horizontal — breathes */
+    gap: var(--sp-3); /* 12px — tighter rhythm between sections */
+    padding: var(--sp-4) var(--sp-3); /* 16px vertical, 12px horizontal — breathes */
   }
 
   /* ── Step headings ── */
   .step-heading {
     display: flex;
     align-items: center;
-    gap: var(--sp-2);           /* 8px */
+    gap: var(--sp-2); /* 8px */
     margin-bottom: var(--sp-1); /* 4px */
   }
   .step-num {
@@ -617,7 +666,7 @@
   .block {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-3);           /* 12px */
+    gap: var(--sp-3); /* 12px */
   }
 
   .size-label {
@@ -740,7 +789,7 @@
     display: flex;
     flex-direction: column;
     gap: 0;
-    border-radius: var(--radius-lg);  /* 16px */
+    border-radius: var(--radius-lg); /* 16px */
     border: var(--border-chip) solid rgba(147, 51, 234, 0.18);
     background: rgba(255, 255, 255, 0.5);
     overflow: hidden;
@@ -748,8 +797,8 @@
   .onramp-slot {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-2);           /* 8px — clean internal rhythm */
-    padding: var(--sp-3);       /* 12px */
+    gap: var(--sp-2); /* 8px — clean internal rhythm */
+    padding: var(--sp-3); /* 12px */
     transition: background var(--t-base);
   }
   .onramp-slot.onramp-active {
@@ -768,10 +817,10 @@
   .onramp-divider {
     display: flex;
     align-items: center;
-    gap: var(--sp-2);            /* 8px */
+    gap: var(--sp-2); /* 8px */
     padding: 0 var(--sp-3);
     background: var(--color-purple-mist);
-    border-top:    1px solid rgba(147, 51, 234, 0.1);
+    border-top: 1px solid rgba(147, 51, 234, 0.1);
     border-bottom: 1px solid rgba(147, 51, 234, 0.1);
   }
   .or-line {
@@ -785,7 +834,7 @@
     text-transform: uppercase;
     letter-spacing: 0.12em;
     color: var(--color-ink-ghost);
-    padding: var(--sp-2) 0;      /* 8px top/bottom — more breathing room */
+    padding: var(--sp-2) 0; /* 8px top/bottom — more breathing room */
   }
 
   /* Clear button — shared .btn system; just anchor it left */
@@ -797,7 +846,7 @@
   .export-row {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-2);           /* 8px */
+    gap: var(--sp-2); /* 8px */
   }
   .export-row :global(.export-btn) {
     width: 100%;
