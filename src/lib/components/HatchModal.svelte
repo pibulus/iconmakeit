@@ -5,6 +5,7 @@
   import { browser } from "$app/environment";
   import Modal from "./Modal.svelte";
   import { encodePetConfig } from "$lib/petCodec.js";
+  import { makeQrDataUrl } from "$lib/qrSigil.js";
   import { GREMLIN_NAMES } from "$lib/soul/snacks.js";
   import { play } from "$lib/soundService.js";
 
@@ -29,9 +30,10 @@
   $: origin = browser ? location.origin : "https://iconmakeit.app";
   $: petId = open && state ? encodePetConfig(state, petName.trim()) : "";
   $: url = petId ? `${origin}/pet/${petId}` : "";
-  $: qr = url
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`
-    : "";
+  $: qr = url ? makeQrDataUrl(url) : "";
+  $: isIos =
+    browser && /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  $: canShare = browser && typeof navigator.share === "function";
 
   function rollName() {
     play("click");
@@ -49,6 +51,24 @@
     } catch {
       /* ignore */
     }
+  }
+
+  async function sharePet() {
+    if (!url) return;
+    if (canShare) {
+      try {
+        await navigator.share({
+          title: `${petName.trim() || "Little Guy"} — glitch pet`,
+          text: `meet ${petName.trim() || "my glitch pet"} on your home screen`,
+          url,
+        });
+        play("click");
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    await copy();
   }
 
   function close() {
@@ -69,8 +89,9 @@
       {petName.trim() ? `${petName.trim()} hatched!` : "your pet hatched!"}
     </h2>
     <p class="sub">
-      this link is the whole pet — open on mobile and add to home screen to keep
-      them on your dock.
+      {isIos
+        ? "this link is the whole pet — open it and tap Share → Add to Home Screen."
+        : "this link is the whole pet — open on mobile or scan to keep them on your dock."}
     </p>
 
     <div class="name-row">
@@ -114,6 +135,9 @@
       <a class="btn btn-primary" href={url} target="_blank" rel="noopener">
         visit {petName.trim() || "pet"}
       </a>
+      <button type="button" class="btn btn-ghost" on:click={sharePet}>
+        {copied ? "copied!" : canShare ? "share pet" : "copy link"}
+      </button>
       <button type="button" class="btn btn-ghost" on:click={close}>done</button>
     </div>
   </div>
@@ -154,11 +178,11 @@
   .name-row input {
     flex: 1;
     min-width: 0;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 var(--sp-3);
     border: var(--border-chip) solid var(--color-ink);
     border-radius: var(--radius-full);
-    font-size: var(--text-body);
+    font-size: 1rem;
     font-weight: var(--fw-label);
     color: var(--color-ink);
     background: var(--color-white);
@@ -185,11 +209,11 @@
   .linkrow input {
     flex: 1;
     min-width: 0;
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 var(--sp-3);
     border: var(--border-chip) solid var(--color-ink-ghost);
     border-radius: var(--radius-full);
-    font-size: 0.75rem;
+    font-size: 1rem;
     color: var(--color-ink-muted);
     background: var(--color-lavender-pale);
   }

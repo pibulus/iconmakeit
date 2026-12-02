@@ -383,35 +383,32 @@ export function senseBits() {
  */
 export function senseReadout() {
   const rows = [];
+  if (state.city) {
+    rows.push({ label: "sky", value: state.city });
+  }
+  if (state.weather) {
+    rows.push({
+      label: "air",
+      value: `${state.weather.desc || "clear"}, ${state.weather.temp}°`,
+    });
+  } else if (!state.online) {
+    rows.push({ label: "air", value: "quiet indoors" });
+  }
+  if (state.battery) {
+    rows.push({
+      label: "spark",
+      value: `${Math.round(state.battery.level * 100)}%${state.battery.charging ? " charging" : ""}`,
+    });
+  }
   rows.push({
-    label: "place",
-    value: state.city ? `${state.city} (from your clock, not GPS)` : "unknown",
+    label: "lantern",
+    value: `${state.darkMode ? "dim night" : "daylight"} · ${state.smallScreen ? "pocket glass" : "wide desk"}`,
   });
-  rows.push({
-    label: "weather",
-    value: state.weather
-      ? `${state.weather.desc || "?"}, ${state.weather.temp}°`
-      : "none (offline or unavailable)",
-  });
-  rows.push({
-    label: "battery",
-    value: state.battery
-      ? `${Math.round(state.battery.level * 100)}%${state.battery.charging ? " charging" : ""}`
-      : "not sensed in this browser",
-  });
-  rows.push({
-    label: "network",
-    value: state.online ? state.netClass || "online" : "offline",
-  });
-  rows.push({
-    label: "room",
-    value: `${state.darkMode ? "dark" : "light"} mode · ${state.smallScreen ? "small" : "big"} screen`,
-  });
-  rows.push({
-    label: "history",
-    value: state.onThisDay
-      ? `today in ${state.onThisDay.year}… (via wikipedia)`
-      : "none fetched",
-  });
+  if (state.onThisDay?.year) {
+    rows.push({
+      label: "echo",
+      value: `thinking about ${state.onThisDay.year}`,
+    });
+  }
   return rows;
 }
