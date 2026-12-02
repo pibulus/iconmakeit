@@ -258,8 +258,10 @@ export const ACCESSORIES = {
       <g stroke="${INK}" stroke-width="20" stroke-linejoin="round" stroke-linecap="round">
         <path d="M 600 660 L 760 660 Q 800 660 800 700 L 800 720 Q 800 770 750 770 L 700 770 Q 640 770 620 720 Z" fill="${INK}"/>
         <path d="M 600 660 L 470 690" fill="none" stroke-width="26"/>
-        <circle cx="820" cy="596" r="18" fill="none" stroke-width="14"/>
-        <circle cx="858" cy="532" r="26" fill="none" stroke-width="14"/>
+        <g class="acc-smoke">
+          <circle cx="820" cy="596" r="18" fill="none" stroke-width="14"/>
+          <circle cx="858" cy="532" r="26" fill="none" stroke-width="14"/>
+        </g>
       </g>
     `,
   },

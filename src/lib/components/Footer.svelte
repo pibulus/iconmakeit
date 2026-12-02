@@ -43,6 +43,9 @@
 </script>
 
 <nav class="footer" aria-label="iconmakeit footer">
+  <a class="footer-btn footer-link" href="/garden">
+    <span aria-hidden="true">🌿</span> Garden
+  </a>
   <button type="button" class="footer-btn" on:click={() => dispatch("showAbout")}>
     About
   </button>
@@ -74,7 +77,11 @@
     flex-wrap: wrap;
   }
   .footer-btn {
-    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
     padding: 0.4rem var(--sp-3, 12px);
     border-radius: var(--radius-full, 999px);
     border: none;
@@ -82,6 +89,7 @@
     color: var(--color-ink-faint, #9a90ad);
     font-size: var(--text-body, 0.85rem);
     font-weight: 700;
+    text-decoration: none;
     cursor: pointer;
     transition:
       background 140ms ease,

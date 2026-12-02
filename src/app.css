@@ -63,17 +63,15 @@
   --border-panel: 3px;
   --border-stage: 3px;
 
-  /* ── Shadows (soft only — no harsh drop shadows) ── */
-  --shadow-stage:
-    0 24px 60px -20px rgba(147, 51, 234, 0.28),
-    0 8px 24px -8px rgba(147, 51, 234, 0.14);
-  --shadow-panel: 0 8px 32px -8px rgba(147, 51, 234, 0.1);
-  --shadow-chip-on: 0 4px 0 0 rgba(147, 51, 234, 0.28);
-  --shadow-btn-dl: 0 4px 0 0 rgba(109, 23, 180, 0.35);
-  --shadow-btn-dl-hover: 0 6px 0 0 rgba(109, 23, 180, 0.4);
-  --shadow-btn-copy-hover: 0 4px 0 0 rgba(219, 39, 119, 0.22);
-  --shadow-toast: 0 12px 40px -8px rgba(42, 34, 51, 0.45);
-  --shadow-preset-hover: 0 4px 0 0 rgba(147, 51, 234, 0.18);
+  /* ── Shadows (Toybrut crisp offsets — soft orchid/ink, zero neon mud) ── */
+  --shadow-stage: 0 6px 0 0 var(--color-ink);
+  --shadow-panel: 0 5px 0 0 rgba(43, 36, 64, 0.22);
+  --shadow-chip-on: 0 3px 0 0 var(--color-purple-deep);
+  --shadow-btn-dl: 0 4px 0 0 var(--color-purple-deep);
+  --shadow-btn-dl-hover: 0 6px 0 0 var(--color-purple-deep);
+  --shadow-btn-copy-hover: 0 4px 0 0 var(--color-ink);
+  --shadow-toast: 0 6px 0 0 rgba(43, 36, 64, 0.35);
+  --shadow-preset-hover: 0 3px 0 0 var(--color-ink);
 
   /* ── Transitions ── */
   --t-fast: 80ms ease;
@@ -303,8 +301,8 @@ input[type="range"].ds-range::-webkit-slider-thumb {
   background: var(--color-purple);
   border: 3px solid var(--color-white);
   box-shadow:
-    0 2px 0 0 rgba(109, 23, 180, 0.4),
-    0 3px 8px rgba(147, 51, 234, 0.35);
+    0 2px 0 0 var(--color-purple-deep),
+    0 2px 6px rgba(124, 92, 219, 0.28);
   transition: transform var(--t-lift);
 }
 input[type="range"].ds-range::-moz-range-thumb {
@@ -314,8 +312,8 @@ input[type="range"].ds-range::-moz-range-thumb {
   background: var(--color-purple);
   border: 3px solid var(--color-white);
   box-shadow:
-    0 2px 0 0 rgba(109, 23, 180, 0.4),
-    0 3px 8px rgba(147, 51, 234, 0.35);
+    0 2px 0 0 var(--color-purple-deep),
+    0 2px 6px rgba(124, 92, 219, 0.28);
 }
 input[type="range"].ds-range:hover::-webkit-slider-thumb {
   transform: scale(1.15);

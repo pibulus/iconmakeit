@@ -96,13 +96,16 @@
   }
   .close {
     position: absolute;
-    top: 12px;
-    right: 14px;
-    width: 36px;
-    height: 36px;
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border: none;
     border-radius: 999px;
-    background: rgba(43, 36, 64, 0.06);
+    background: rgba(43, 36, 64, 0.07);
     color: var(--color-ink-muted, #6a6080);
     font-size: 1.4rem;
     line-height: 1;

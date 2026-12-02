@@ -11,14 +11,15 @@
     CHARACTERS,
     autoAnchors,
   } from "$lib/components/mascot";
-  import { paletteFromStops } from "$lib/mascotThemes";
+  import { paletteFromStops, iconThemes } from "$lib/mascotThemes";
   import { buildShapeContract } from "$lib/shapeEngine.js";
   import { patchState } from "$lib/iconState.js";
   import { playBoop, soundEnabled, toggleSound } from "$lib/soundService.js";
   import { imageColour } from "$lib/imageColour.js";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
   import BrainDrawer from "$lib/soul/BrainDrawer.svelte";
-  import { SNACKS } from "$lib/soul/snacks.js";
+  import { SNACKS, getDailySpecialSnack } from "$lib/soul/snacks.js";
+  import { readWorld } from "$lib/soul/worldSense.js";
   import {
     alive,
     wake,
@@ -50,6 +51,39 @@
   let utterance = "";
   let showSnacks = false;
   let showBrain = false;
+  let copiedShare = false;
+
+  $: specialSnack = getDailySpecialSnack(readWorld());
+  $: allSnacks = [specialSnack, ...SNACKS];
+  $: petThemeHex = cfg.customGradient
+    ? cfg.customGradient.split(",")[0].split("@")[0].trim()
+    : iconThemes[cfg.theme]?.start || "#7c5cdb";
+  $: petTitle = `${cfg.name || "little guy"} — glitch pet`;
+  $: ogImagePath = `/pet/${data.id}/og-image.png`;
+
+  async function sharePetPage() {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    if (!url) return;
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: petTitle,
+          text: `poke or feed ${cfg.name || "this little guy"} on your home screen`,
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(url);
+      copiedShare = true;
+      setTimeout(() => (copiedShare = false), 1800);
+    } catch {
+      /* ignore */
+    }
+  }
 
   function sendTalk() {
     const t = utterance.trim();
@@ -102,8 +136,14 @@
       behavior: cfg.behavior || {},
     });
     if (cfg.customGradient) {
-      const [a, b] = cfg.customGradient.split(",");
-      registerMascotTheme("__custom__", paletteFromStops(a, b));
+      const stops = cfg.customGradient
+        .split(",")
+        .map((c) => c.split("@")[0].trim())
+        .filter(Boolean);
+      registerMascotTheme(
+        "__custom__",
+        paletteFromStops(stops[0], stops[stops.length - 1] || stops[0]),
+      );
       setEngineTheme("__custom__");
     } else {
       setEngineTheme(cfg.theme);
@@ -135,14 +175,36 @@
 </script>
 
 <svelte:head>
-  <title>{cfg.name || "little guy"} — glitch pet</title>
+  <title>{petTitle}</title>
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="description" content="a tiny alive icon, made with iconmakeit" />
+  <meta name="application-name" content={cfg.name || "little guy"} />
+  <meta
+    name="description"
+    content="A tiny pocket glitch pet — poke, stretch, feed snacks, and install on your home screen."
+  />
   <link rel="manifest" href={`/pet/${data.id}/manifest.webmanifest`} />
+  <link rel="icon" href={`/pet/${data.id}/icon-192.png`} sizes="192x192" type="image/png" />
   <link rel="apple-touch-icon" href={`/pet/${data.id}/icon-180.png`} />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content={cfg.name || "little guy"} />
-  <meta name="theme-color" content="#f6f2fc" />
+  <meta name="theme-color" content={petThemeHex} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="iconmakeit" />
+  <meta property="og:title" content={petTitle} />
+  <meta
+    property="og:description"
+    content="Poke, stretch, sing, or drop a snack on this pocket glitch pet."
+  />
+  <meta property="og:image" content={ogImagePath} />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={petTitle} />
+  <meta
+    name="twitter:description"
+    content="Poke, stretch, sing, or drop a snack on this pocket glitch pet."
+  />
+  <meta name="twitter:image" content={ogImagePath} />
 </svelte:head>
 
 {#if contractInner}
@@ -227,8 +289,9 @@
       <div class="talk">
         <input
           bind:value={utterance}
+          maxlength="240"
           on:keydown={(e) => e.key === "Enter" && sendTalk()}
-          placeholder="say something…"
+          placeholder={`psst, ${cfg.name || "little guy"}…`}
           aria-label="Say something to your pet"
           autocomplete="off"
         />
@@ -256,20 +319,16 @@
         <button
           type="button"
           class="btn btn-sm"
-          class:pill-active={showBrain}
-          on:click={() => {
-            showBrain = !showBrain;
-            if (showBrain) showSnacks = false;
-          }}
-          aria-pressed={showBrain}
+          on:click={sharePetPage}
+          title="Share this pet link"
         >
-          Brain
+          {copiedShare ? "Copied!" : "Share"}
         </button>
       </div>
 
       {#if showSnacks}
         <div class="snack-tray" role="group" aria-label="Snack tray">
-          {#each SNACKS as snack (snack.id)}
+          {#each allSnacks as snack (snack.id)}
             <button
               type="button"
               class="snack-chip"
@@ -280,7 +339,7 @@
                 style="background:{snack.hex}"
                 aria-hidden="true"
               ></span>
-              <span>{snack.name}</span>
+              <span>{snack.special ? `★ ${snack.name}` : snack.name}</span>
             </button>
           {/each}
           <label class="snack-chip snack-photo">
@@ -290,7 +349,7 @@
               class="sr-only"
               on:change={handleFileInput}
             />
-            <span>feed photo</span>
+            <span>pocket photo</span>
           </label>
         </div>
       {/if}
@@ -304,8 +363,9 @@
   {/if}
 
   <footer class="credit">
+    <a href="/garden">Chao Garden <span aria-hidden="true">🌿</span></a>
     <a href="/">
-      hatch your own at iconmakeit.app <span aria-hidden="true">🐣</span>
+      hatch your own <span aria-hidden="true">🐣</span>
     </a>
   </footer>
 </main>
@@ -371,7 +431,8 @@
   }
 
   .sound-chip {
-    min-width: 40px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 var(--sp-2);
   }
 
@@ -379,26 +440,23 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: min(380px, 86vw);
+    width: min(400px, 88vw);
     aspect-ratio: 1 / 1;
     border-radius: var(--radius-2xl);
-    background: var(--color-white-glass);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: var(--border-stage) solid rgba(147, 51, 234, 0.18);
+    background: var(--color-white);
+    border: var(--border-stage) solid var(--color-ink);
     box-shadow: var(--shadow-stage);
   }
 
   .stage-glow {
     position: absolute;
-    inset: 16%;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle,
-      var(--color-pink-soft),
-      transparent 68%
+    inset: 14px;
+    border-radius: calc(var(--radius-2xl) - 8px);
+    background-image: radial-gradient(
+      rgba(124, 92, 219, 0.14) 1.25px,
+      transparent 1.25px
     );
-    filter: blur(12px);
+    background-size: 16px 16px;
     pointer-events: none;
   }
 
@@ -483,7 +541,7 @@
     flex-direction: column;
     align-items: center;
     gap: var(--sp-3);
-    width: min(380px, 100%);
+    width: min(400px, 100%);
   }
 
   .talk {
@@ -500,9 +558,9 @@
     padding: 0 var(--sp-4);
     border: var(--border-chip) solid var(--color-ink);
     border-radius: var(--radius-full);
-    font-size: var(--text-body);
+    font-size: 1rem;
     font-weight: var(--fw-body);
-    background: var(--color-white-solid);
+    background: var(--color-white);
     color: var(--color-ink);
   }
 
@@ -544,14 +602,14 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 36px;
-    padding: 4px 11px;
+    min-height: 44px;
+    padding: 6px 12px;
     border-radius: var(--radius-full);
     border: 2px solid var(--color-ink);
     background: var(--color-white);
     color: var(--color-ink);
     font-family: inherit;
-    font-size: 0.76rem;
+    font-size: 0.78rem;
     font-weight: var(--fw-label);
     cursor: pointer;
     box-shadow: 0 2px 0 0 var(--color-ink);
@@ -601,11 +659,21 @@
 
   .credit {
     margin-top: var(--sp-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    justify-content: center;
   }
 
   .credit a {
-    font-size: var(--text-hint);
-    font-weight: var(--fw-body);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-full);
+    font-size: 0.8rem;
+    font-weight: var(--fw-label);
     color: var(--color-ink-faint);
     text-decoration: none;
   }

@@ -221,9 +221,17 @@
   // --- picker options --------------------------------------------------------
   // Accessories: stackable, so drop the "none" entry (empty selection = bare).
   // Each chip shows the accessory art itself over a faint head disc for context.
-  function accessoryIcon(svg) {
-    return `<svg viewBox="132 -160 760 940">
-      <circle cx="512" cy="470" r="290" fill="currentColor" opacity="0.13"/>
+  const FACE_BOXES = {
+    monocle: "340 330 460 460",
+    moustache: "270 500 484 320",
+    "fang-smile": "310 530 404 280",
+    pipe: "410 470 520 380",
+    "head-mirror": "260 220 520 420",
+  };
+  function accessoryIcon(name, svg) {
+    const vb = FACE_BOXES[name] || "132 -160 760 940";
+    return `<svg viewBox="${vb}">
+      <circle cx="512" cy="470" r="290" fill="currentColor" opacity="0.11"/>
       ${svg}
     </svg>`;
   }
@@ -232,7 +240,7 @@
     .map((name) => ({
       value: name,
       label: getAccessory(name).label ?? name,
-      icon: accessoryIcon(getAccessory(name).svg),
+      icon: accessoryIcon(name, getAccessory(name).svg),
     }));
   // Gradient chips show the actual gradient, not its name.
   const themes = Object.keys(iconThemes).map((name) => {
@@ -590,29 +598,27 @@
       </div>
       {#if !exportSvg}
         <p class="export-hint">Finish step 1 to unlock export.</p>
+      {:else if !canHatch}
+        <p class="export-hint">Pick a shape or Ghost in step 1 to hatch as a pet.</p>
       {/if}
     </section>
   </div>
 </aside>
 
 <style>
-  /* ── Panel shell: frosted glass card ── */
+  /* ── Panel shell: warm Soft Neo Toybrut paper card ── */
   .panel {
     height: 100%;
     max-height: 100%;
     overflow-y: auto;
-    /* Frosted glass — vastly better than flat white */
-    background: rgba(255, 255, 255, 0.52);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-left: var(--border-panel) solid var(--color-purple-soft);
+    background: var(--color-white);
+    border: var(--border-panel) solid var(--color-ink);
     border-radius: var(--radius-2xl);
     box-shadow: var(--shadow-panel);
     -webkit-overflow-scrolling: touch;
     scroll-behavior: smooth;
-    /* Scrollbar: thin + purple tinted */
     scrollbar-width: thin;
-    scrollbar-color: rgba(147, 51, 234, 0.22) transparent;
+    scrollbar-color: rgba(124, 92, 219, 0.28) transparent;
   }
   .panel::-webkit-scrollbar {
     width: 4px;
@@ -621,7 +627,7 @@
     background: transparent;
   }
   .panel::-webkit-scrollbar-thumb {
-    background: rgba(147, 51, 234, 0.22);
+    background: rgba(124, 92, 219, 0.28);
     border-radius: var(--radius-full);
   }
 
@@ -653,7 +659,7 @@
     flex-shrink: 0;
     line-height: 1;
     /* Subtle raised shadow on the badge */
-    box-shadow: 0 2px 6px rgba(147, 51, 234, 0.32);
+    box-shadow: 0 2px 0 0 var(--color-ink);
   }
   .step-title {
     font-size: var(--text-label);
@@ -777,9 +783,9 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(147, 51, 234, 0.2),
+      rgba(124, 92, 219, 0.2),
       var(--color-pink-soft),
-      rgba(147, 51, 234, 0.2),
+      rgba(124, 92, 219, 0.2),
       transparent
     );
   }
@@ -790,8 +796,8 @@
     flex-direction: column;
     gap: 0;
     border-radius: var(--radius-lg); /* 16px */
-    border: var(--border-chip) solid rgba(147, 51, 234, 0.18);
-    background: rgba(255, 255, 255, 0.5);
+    border: var(--border-chip) solid rgba(43, 36, 64, 0.2);
+    background: var(--color-cream);
     overflow: hidden;
   }
   .onramp-slot {
@@ -820,13 +826,13 @@
     gap: var(--sp-2); /* 8px */
     padding: 0 var(--sp-3);
     background: var(--color-purple-mist);
-    border-top: 1px solid rgba(147, 51, 234, 0.1);
-    border-bottom: 1px solid rgba(147, 51, 234, 0.1);
+    border-top: 1px solid rgba(124, 92, 219, 0.14);
+    border-bottom: 1px solid rgba(124, 92, 219, 0.14);
   }
   .or-line {
     flex: 1;
     height: 1px;
-    background: rgba(147, 51, 234, 0.2);
+    background: rgba(124, 92, 219, 0.22);
   }
   .or-text {
     font-size: 0.65rem;

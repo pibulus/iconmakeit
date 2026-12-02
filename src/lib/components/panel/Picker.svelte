@@ -112,16 +112,16 @@
     gap: var(--sp-2);
   }
 
-  /* The chip: neo-toybrut pill — chunky border, soft fill, raised selected */
+  /* The chip: neo-toybrut pill — chunky border, warm cream fill, raised selected */
   .chip {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--sp-2);
     border-radius: var(--radius-full);
-    border: var(--border-chip) solid rgba(147, 51, 234, 0.2);
-    background: rgba(255, 255, 255, 0.72);
-    min-height: 40px;
+    border: var(--border-chip) solid rgba(43, 36, 64, 0.22);
+    background: var(--color-white);
+    min-height: 44px;
     padding: 0.4rem var(--sp-3);
     font-size: var(--text-body);
     font-weight: 700;
@@ -138,15 +138,15 @@
   }
   .chips.grid .chip {
     text-align: center;
-    border-radius: var(--radius-lg);  /* 16px: softer rectangle for grid layout */
+    border-radius: var(--radius-lg); /* 16px: softer rectangle for grid layout */
   }
 
   /* Hover: magnify lift with spring — pressable feel */
   .chip:hover {
-    transform: translateY(-3px) scale(1.04);
-    border-color: rgba(147, 51, 234, 0.5);
-    background: rgba(255, 255, 255, 0.98);
-    box-shadow: 0 6px 16px rgba(147, 51, 234, 0.15);
+    transform: translateY(-2px) scale(1.03);
+    border-color: var(--color-ink);
+    background: var(--color-cream);
+    box-shadow: 0 3px 0 0 var(--color-ink);
   }
   /* Press: micro-bounce snap — click feels real */
   .chip:active {
@@ -157,26 +157,24 @@
       box-shadow 80ms ease;
   }
   .chip:focus-visible {
-    box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.35);
+    box-shadow: 0 0 0 3px rgba(124, 92, 219, 0.35);
   }
 
   /* Selected: full neo-toybrut raised state */
   .chip.on {
     background: var(--color-purple);
-    border-color: var(--color-purple-deep);
+    border-color: var(--color-ink);
     color: var(--color-white);
-    box-shadow: var(--shadow-chip-on);
+    box-shadow: 0 3px 0 0 var(--color-ink);
     transform: translateY(0);
   }
   .chip.on:hover {
-    transform: translateY(-3px) scale(1.04);
-    box-shadow:
-      0 7px 0 0 rgba(147, 51, 234, 0.32),
-      0 8px 20px rgba(147, 51, 234, 0.22);
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 4px 0 0 var(--color-ink);
   }
   .chip.on:active {
     transform: scale(0.95) translateY(1px);
-    box-shadow: 0 1px 0 0 rgba(147, 51, 234, 0.3);
+    box-shadow: 0 1px 0 0 var(--color-ink);
   }
 
   /* ── Tiles: artwork above a small label (shapes / accessories) ── */

@@ -661,11 +661,29 @@
   transition: transform 900ms ease;
 }
 
+:global(.stage.alive) .acc-smoke {
+  animation: pipe-smoke 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+@keyframes pipe-smoke {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate(6px, -14px) scale(1.06);
+    opacity: 0.98;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mascot-pulse,
   .mascot-pulse .mascot-accessory,
   .mascot-spin-pivot.wobble-left .mascot-accessory,
-  .mascot-spin-pivot.wobble-right .mascot-accessory {
+  .mascot-spin-pivot.wobble-right .mascot-accessory,
+  :global(.stage.alive) .acc-smoke {
     animation: none;
   }
 }

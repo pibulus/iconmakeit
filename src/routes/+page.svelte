@@ -269,6 +269,54 @@
 <svelte:head>
   <title>iconmakeit — make a little guy, ship a whole icon set</title>
   <link rel="canonical" href="https://iconmakeit.app/" />
+  <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="application-name" content="iconmakeit" />
+  <meta name="apple-mobile-web-app-title" content="iconmakeit" />
+  <meta name="theme-color" content="#f6f2fc" />
+  <meta
+    name="keywords"
+    content="icon maker, app icon generator, favicon generator, PWA icons, mascot maker, SVG icon, icon set, PNG to SVG"
+  />
+  <meta
+    name="description"
+    content="Make a little guy, ship a whole icon set. Draw it, drop a PNG, or pick a shape — then dress it up and export every size you need. SVG plus a full PWA icon set in seconds. Free to play."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="iconmakeit" />
+  <meta
+    property="og:title"
+    content="iconmakeit — make a little guy, ship a whole icon set"
+  />
+  <meta
+    property="og:description"
+    content="Draw it, drop a PNG, or pick a shape — dress it up and export a whole icon set. SVG + every PWA size in seconds. Free to play."
+  />
+  <meta property="og:url" content="https://iconmakeit.app/" />
+  <meta property="og:image" content="https://iconmakeit.app/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta
+    property="og:image:alt"
+    content="iconmakeit — the iconmakeit mascot beside the wordmark and tagline"
+  />
+  <meta property="og:locale" content="en_AU" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta
+    name="twitter:title"
+    content="iconmakeit — make a little guy, ship a whole icon set"
+  />
+  <meta
+    name="twitter:description"
+    content="Draw it, drop a PNG, or pick a shape — dress it up and export a whole icon set. SVG + every PWA size in seconds. Free to play."
+  />
+  <meta name="twitter:image" content="https://iconmakeit.app/og-image.png" />
+  <meta
+    name="twitter:image:alt"
+    content="iconmakeit — the iconmakeit mascot beside the wordmark and tagline"
+  />
   <!-- Structured data: richer search results / app listing.
        Safe {@html}: the payload is JSON.stringify of app-authored literals —
        no user input reaches it. -->
@@ -501,7 +549,7 @@
   }
   /* Title + tagline live in <AnimatedTitle /> (own scoped styles) */
 
-  /* ── Stage: the mascot's theatre ── */
+  /* ── Stage: warm Soft Neo Toybrut paper theatre ── */
   .stage {
     position: relative;
     display: grid;
@@ -509,48 +557,31 @@
     width: min(400px, 58vw);
     aspect-ratio: 1 / 1;
     border-radius: var(--radius-2xl);
-    background: var(--color-white-glass);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: var(--border-stage) solid rgba(147, 51, 234, 0.18);
+    background: var(--color-white);
+    border: var(--border-stage) solid var(--color-ink);
     box-shadow: var(--shadow-stage);
-    /* Tactile lift: spring scale on hover for lush depth */
+    /* Tactile lift: subtle offset snap on hover */
     transition:
       width var(--t-slow),
-      box-shadow 220ms var(--ease-bounce),
-      transform 200ms var(--ease-bounce);
+      box-shadow 180ms var(--ease-bounce),
+      transform 180ms var(--ease-bounce);
   }
   .stage:hover {
-    transform: scale(1.012);
-    box-shadow:
-      0 32px 80px -20px rgba(147, 51, 234, 0.38),
-      0 12px 32px -8px rgba(147, 51, 234, 0.2);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 0 var(--color-ink);
   }
 
-  /* Atmospheric glow behind the mascot */
+  /* Subtle drafting paper dot grid behind the mascot (zero GPU blur) */
   .stage-glow {
     position: absolute;
-    inset: 16%;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle,
-      var(--color-pink-soft),
-      transparent 68%
+    inset: 14px;
+    border-radius: calc(var(--radius-2xl) - 8px);
+    background-image: radial-gradient(
+      rgba(124, 92, 219, 0.14) 1.25px,
+      transparent 1.25px
     );
-    filter: blur(12px);
+    background-size: 16px 16px;
     pointer-events: none;
-    /* Animate very slowly — felt, not seen */
-    animation: glow-breathe 6s ease-in-out infinite alternate;
-  }
-  @keyframes glow-breathe {
-    from {
-      opacity: 0.65;
-      transform: scale(0.96);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1.04);
-    }
   }
 
   /* Bounce wrapper — the alive-mode spring writes transform here. Sized to the
@@ -672,13 +703,13 @@
     margin-top: var(--sp-3, 12px);
   }
 
-  /* ── Control strip below the stage (life toggle + surprise + gremlinize + talk) ── */
+  /* ── Control strip below the stage (unified 400px column) ── */
   .stage-controls {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0; /* rows manage their own rhythm */
-    width: min(480px, 100%);
+    gap: 0;
+    width: min(400px, 100%);
   }
 
   @keyframes fadein-up {
@@ -781,12 +812,10 @@
       height: auto;
       min-height: 0;
     }
-    /* Mobile panel drops border-left, gains top separator */
+    /* Mobile panel keeps crisp 3px Toybrut border */
     .panel-col :global(.panel) {
       max-height: none;
       overflow: visible;
-      border-left: none;
-      border-top: var(--border-panel) solid var(--color-purple-soft);
       border-radius: var(--radius-2xl);
     }
   }
