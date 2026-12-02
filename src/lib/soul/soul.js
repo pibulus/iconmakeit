@@ -130,6 +130,15 @@ function startWatch() {
     const prev = lastSelfSig;
     lastSelfSig = sig;
     if (!prev) return;
+    if (sig.colour !== prev.colour) {
+      const cur = get(iconState);
+      ensureSoulTheme(cur.theme);
+      colour?.setResting(restingStopsFrom(cur));
+      if (designSnapshot) {
+        designSnapshot.theme = cur.theme;
+        designSnapshot.customGradient = cur.customGradient;
+      }
+    }
     let what = null;
     if (sig.accessories !== prev.accessories) {
       const added = sig.accessories
