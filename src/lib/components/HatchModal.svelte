@@ -7,6 +7,7 @@
   import { encodePetConfig } from "$lib/petCodec.js";
   import { makeQrDataUrl } from "$lib/qrSigil.js";
   import { GREMLIN_NAMES } from "$lib/soul/snacks.js";
+  import { saveGardenPet } from "$lib/soul/gardenRoster.js";
   import { play } from "$lib/soundService.js";
 
   export let open = false;
@@ -43,6 +44,7 @@
 
   async function copy() {
     if (!url) return;
+    if (petId) saveGardenPet(petId, petName.trim());
     try {
       await navigator.clipboard.writeText(url);
       play("click");
@@ -132,7 +134,13 @@
     </div>
 
     <div class="actions">
-      <a class="btn btn-primary" href={url} target="_blank" rel="noopener">
+      <a
+        class="btn btn-primary"
+        href={url}
+        target="_blank"
+        rel="noopener"
+        on:click={() => petId && saveGardenPet(petId, petName.trim())}
+      >
         visit {petName.trim() || "pet"}
       </a>
       <button type="button" class="btn btn-ghost" on:click={sharePet}>

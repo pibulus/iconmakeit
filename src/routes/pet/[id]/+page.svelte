@@ -16,6 +16,18 @@
   import { patchState } from "$lib/iconState.js";
   import { playBoop, soundEnabled, toggleSound } from "$lib/soundService.js";
   import { imageColour } from "$lib/imageColour.js";
+  import { decodePetConfig } from "$lib/petCodec.js";
+  import { petTransparentSvg } from "$lib/petMiniSvg.js";
+  import {
+    GANG_CRITTERS,
+    saveGardenPet,
+  } from "$lib/soul/gardenRoster.js";
+  import {
+    KALIMBA_LABELS,
+    instrumentForCfg,
+    playKalimbaKey,
+    singPetSong,
+  } from "$lib/soul/musicBox.js";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
   import BrainDrawer from "$lib/soul/BrainDrawer.svelte";
   import { SNACKS, getDailySpecialSnack } from "$lib/soul/snacks.js";
@@ -29,6 +41,7 @@
     feedSnack,
     zapChaos,
     tellSoul,
+    greetVisitor,
     moodStore,
   } from "$lib/soul/soul.js";
 
@@ -50,11 +63,19 @@
   let stageAnchors = null;
   let utterance = "";
   let showSnacks = false;
+  let showSing = false;
   let showBrain = false;
   let copiedShare = false;
+  let stageFlayerEl;
+  let visitor = null; // { id, name, svg, owner }
+  let visitorTimer = null;
+  let songStopper = null;
+  let isSinging = false;
+  let activeKey = -1;
 
   $: specialSnack = getDailySpecialSnack(readWorld());
   $: allSnacks = [specialSnack, ...SNACKS];
+  $: petInstrument = instrumentForCfg(cfg);
   $: petThemeHex = cfg.customGradient
     ? cfg.customGradient.split(",")[0].split("@")[0].trim()
     : iconThemes[cfg.theme]?.start || "#7c5cdb";
@@ -85,10 +106,86 @@
     }
   }
 
+  function spawnNoteFloater(sym) {
+    if (!stageFlayerEl || !sym) return;
+    const f = document.createElement("span");
+    f.className = "float emote";
+    f.textContent = sym;
+    f.style.left = `${34 + Math.random() * 32}%`;
+    f.style.top = `${48 + Math.random() * 14}%`;
+    f.style.setProperty("--dx", `${Math.round((Math.random() - 0.5) * 36)}px`);
+    f.style.setProperty("--dy", "-28px");
+    f.style.setProperty("--life", "1300ms");
+    f.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 16)}deg`);
+    stageFlayerEl.appendChild(f);
+    setTimeout(() => f.remove(), 1350);
+  }
+
+  function inviteVisitor(vCfg, vId, vOwner = "") {
+    if (!vCfg) return;
+    clearTimeout(visitorTimer);
+    visitor = {
+      id: vId,
+      name: vCfg.name || "mystery friend",
+      owner: vOwner,
+      svg: petTransparentSvg(vCfg, `vis-${Date.now()}`),
+    };
+    const hats = (vCfg.accessories || []).filter((a) => a && a !== "none");
+    const lookNote = hats.length
+      ? `${vCfg.shape?.base || "round"} friend wearing ${hats.join(" + ")}`
+      : `${vCfg.shape?.base || "round"} friend in ${vCfg.theme || "pastel"} colours`;
+    mascot?.react?.(1);
+    mascot?.pulse?.();
+    greetVisitor(`${visitor.name} (${lookNote})`);
+    visitorTimer = setTimeout(() => {
+      visitor = null;
+    }, 10000);
+  }
+
+  function summonRandomFriend() {
+    const pool = GANG_CRITTERS.filter((g) => g.id !== data.id);
+    const pick = pool[(Math.random() * pool.length) | 0] || GANG_CRITTERS[0];
+    if (pick) inviteVisitor(pick.config, pick.id, pick.owner);
+  }
+
+  function hitKalimba(i) {
+    activeKey = i;
+    setTimeout(() => {
+      if (activeKey === i) activeKey = -1;
+    }, 180);
+    mascot?.pulse?.();
+    playKalimbaKey(i, cfg, (replySym) => {
+      mascot?.react?.(0.7);
+      spawnNoteFloater(replySym || "♪");
+    });
+    spawnNoteFloater("♩");
+  }
+
+  function triggerSolo() {
+    songStopper?.stop();
+    isSinging = true;
+    songStopper = singPetSong(cfg, (_step, sym, done) => {
+      if (sym) {
+        mascot?.pulse?.();
+        spawnNoteFloater(sym);
+      }
+      if (done) isSinging = false;
+    });
+  }
+
   function sendTalk() {
     const t = utterance.trim();
     if (!t) return;
     utterance = "";
+    // Check if user pasted another /pet/<id> URL for a live URL Playdate!
+    const m = t.match(/\/pet\/([A-Za-z0-9_-]{8,})/);
+    if (m) {
+      const vCfg = decodePetConfig(m[1]);
+      if (vCfg) {
+        inviteVisitor(vCfg, m[1]);
+        return;
+      }
+    }
     tellSoul(t);
   }
 
@@ -165,10 +262,13 @@
       }
     }
 
+    saveGardenPet(data.id, cfg.name);
     wake({ scopeId: data.id, petName: cfg.name });
   });
 
   onDestroy(() => {
+    songStopper?.stop();
+    clearTimeout(visitorTimer);
     sleep();
     delete CHARACTERS[CUSTOM_KEY];
   });
@@ -236,7 +336,10 @@
           class:active={showBrain}
           on:click={() => {
             showBrain = !showBrain;
-            if (showBrain) showSnacks = false;
+            if (showBrain) {
+              showSnacks = false;
+              showSing = false;
+            }
           }}
           aria-pressed={showBrain}
           title="Peek inside their head"
@@ -280,7 +383,13 @@
         />
       </div>
     </div>
-    <div class="flayer" aria-hidden="true"></div>
+    {#if visitor}
+      <div class="visitor-wrap" role="status" aria-live="polite">
+        <div class="visitor-badge">visiting: {visitor.name}</div>
+        <div class="visitor-svg" aria-hidden="true">{@html visitor.svg}</div>
+      </div>
+    {/if}
+    <div class="flayer" bind:this={stageFlayerEl} aria-hidden="true"></div>
     <SoulBubble />
   </div>
 
@@ -307,11 +416,29 @@
           class:pill-active={showSnacks}
           on:click={() => {
             showSnacks = !showSnacks;
-            if (showSnacks) showBrain = false;
+            if (showSnacks) {
+              showBrain = false;
+              showSing = false;
+            }
           }}
           aria-pressed={showSnacks}
         >
           Feed snack
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          class:pill-active={showSing}
+          on:click={() => {
+            showSing = !showSing;
+            if (showSing) {
+              showSnacks = false;
+              showBrain = false;
+            }
+          }}
+          aria-pressed={showSing}
+        >
+          🎵 Sing
         </button>
         <button type="button" class="btn btn-sm" on:click={zapChaos}>
           Zap chaos
@@ -325,6 +452,34 @@
           {copiedShare ? "Copied!" : "Share"}
         </button>
       </div>
+
+      {#if showSing}
+        <div class="sing-tray" role="group" aria-label="Toy kalimba">
+          <div class="sing-head">
+            <span>🎹 {petInstrument.name}</span>
+            <button
+              type="button"
+              class="btn btn-sm btn-magic"
+              on:click={triggerSolo}
+              disabled={isSinging}
+            >
+              {isSinging ? "singing…" : "Sing solo"}
+            </button>
+          </div>
+          <div class="kalimba-keys">
+            {#each KALIMBA_LABELS as lbl, i (lbl)}
+              <button
+                type="button"
+                class="kalimba-key"
+                class:pressed={activeKey === i}
+                on:click={() => hitKalimba(i)}
+              >
+                {lbl}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
 
       {#if showSnacks}
         <div class="snack-tray" role="group" aria-label="Snack tray">
@@ -351,6 +506,13 @@
             />
             <span>pocket photo</span>
           </label>
+          <button
+            type="button"
+            class="snack-chip snack-friend"
+            on:click={summonRandomFriend}
+          >
+            <span>🐾 summon friend</span>
+          </button>
         </div>
       {/if}
 
@@ -638,6 +800,110 @@
 
   .snack-photo {
     background: var(--color-lavender-pale);
+  }
+
+  .snack-friend {
+    background: var(--color-butter);
+  }
+
+  .sing-tray {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--sp-3);
+    background: var(--color-cream);
+    border: var(--border-chip) solid var(--color-ink);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 3px 0 0 var(--color-ink);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+
+  .sing-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    font-size: 0.78rem;
+    font-weight: var(--fw-label);
+    color: var(--color-ink-muted);
+  }
+
+  .kalimba-keys {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .kalimba-key {
+    min-height: 48px;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--color-ink);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.84rem;
+    font-weight: var(--fw-heavy);
+    box-shadow: 0 3px 0 0 var(--color-ink);
+    cursor: pointer;
+    transition:
+      transform var(--t-fast),
+      background var(--t-fast),
+      box-shadow var(--t-fast);
+  }
+
+  .kalimba-key:hover,
+  .kalimba-key.pressed {
+    background: var(--color-butter);
+    transform: translateY(-2px);
+  }
+
+  .kalimba-key:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 0 var(--color-ink);
+  }
+
+  .visitor-wrap {
+    position: absolute;
+    right: 12px;
+    bottom: 14px;
+    width: 34%;
+    max-width: 126px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 6;
+    animation: visitor-hop 0.4s var(--ease-bounce) both;
+  }
+
+  .visitor-badge {
+    background: var(--color-butter);
+    border: 2px solid var(--color-ink);
+    border-radius: var(--radius-full);
+    padding: 2px 8px;
+    font-size: 0.66rem;
+    font-weight: var(--fw-heavy);
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .visitor-svg {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    filter: drop-shadow(0 3px 0 rgba(43, 36, 64, 0.25));
+  }
+
+  @keyframes visitor-hop {
+    from {
+      opacity: 0;
+      transform: translateX(24px) scale(0.8);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
   }
 
   .sr-only {
