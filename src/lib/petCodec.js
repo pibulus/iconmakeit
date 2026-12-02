@@ -29,7 +29,7 @@ export function encodePetConfig(state, name = "") {
   };
   const cfg = {
     v: 1,
-    n: String(name || "").slice(0, 24),
+    n: [...String(name || "")].slice(0, 24).join(""),
     s: {
       b: sh.base,
       k: sh.kind,
@@ -71,7 +71,14 @@ const clamp = (v, lo, hi, d) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
 };
-const hex = (v) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v)) ? String(v) : null);
+const gradientStop = (v) => {
+  const s = String(v).trim();
+  const m = s.match(
+    /^(#[0-9a-fA-F]{3,8})(?:@(0(?:\.\d+)?|1(?:\.0+)?))?$/,
+  );
+  if (!m) return null;
+  return m[2] !== undefined ? `${m[1]}@${Number(m[2])}` : m[1];
+};
 
 /**
  * Decode + sanitize a pet id. Returns a safe config or null when the id is
@@ -128,8 +135,8 @@ export function decodePetConfig(id) {
   const theme = iconThemes[cfg.t] ? cfg.t : "purple";
   let customGradient = null;
   if (typeof cfg.g === "string") {
-    const stops = cfg.g.split(",").map((c) => hex(c.trim()));
-    if (stops.length === 2 && stops.every(Boolean))
+    const stops = cfg.g.split(",").map((c) => gradientStop(c));
+    if (stops.length >= 2 && stops.length <= 3 && stops.every(Boolean))
       customGradient = stops.join(",");
   }
 
@@ -151,9 +158,7 @@ export function decodePetConfig(id) {
   }
 
   return {
-    name: String(cfg.n || "")
-      .replace(/[<>&"']/g, "")
-      .slice(0, 24),
+    name: [...String(cfg.n || "").replace(/[<>&"']/g, "")].slice(0, 24).join(""),
     shape,
     accessories,
     placement,

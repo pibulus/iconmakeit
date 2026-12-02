@@ -25,7 +25,10 @@ const LEANING_KEYS = [
   "warmth",
   "melancholy",
 ];
-const clamp01 = (n) => (n < 0 ? 0 : n > 1 ? 1 : n);
+const clamp01 = (n) => {
+  const x = Number(n);
+  return Number.isFinite(x) ? (x < 0 ? 0 : x > 1 ? 1 : x) : 0.5;
+};
 const round2 = (n) => Math.round(n * 100) / 100;
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
@@ -182,13 +185,19 @@ export function loadStatSheet() {
     const raw = localStorage.getItem(scopedKey(SHEET_KEY));
     if (raw) {
       const o = JSON.parse(raw);
-      if (o && o.leanings && o.interest) {
+      if (o && o.leanings && typeof o.interest === "string" && o.interest) {
+        for (const k of LEANING_KEYS) {
+          o.leanings[k] = round2(clamp01(o.leanings[k]));
+        }
+        if (!Number.isFinite(o.lastDrift)) o.lastDrift = Date.now();
         // back-compat: older sheets may lack the interests pool / tastes
         if (!Array.isArray(o.interests) || !o.interests.length)
           o.interests = [o.interest];
-        if (!o.tastes) {
+        if (!o.tastes || typeof o.tastes !== "object") {
           o.tastes = rollTastes();
           saveStatSheet(o);
+        } else if (!Number.isFinite(Number(o.tastes.luckyNumber))) {
+          o.tastes.luckyNumber = 7;
         }
         _cache = o;
         return o;
@@ -224,10 +233,11 @@ const HOME_PULL = 0.15;
 export function driftStatSheet() {
   const sheet = getStatSheet();
   const now = Date.now();
-  if (now - (sheet.lastDrift || 0) < DRIFT_INTERVAL_MS) return sheet;
+  const prevDrift = Number.isFinite(sheet.lastDrift) ? sheet.lastDrift : 0;
+  if (now - prevDrift < DRIFT_INTERVAL_MS) return sheet;
 
   for (const k of LEANING_KEYS) {
-    const v = sheet.leanings[k];
+    const v = clamp01(sheet.leanings[k]);
     // random walk + a whisper toward centre; extremes resist (stay defining)
     const stickiness = 1 - Math.abs(v - 0.5) * 1.4;
     const wobble =

@@ -26,8 +26,9 @@ export const memory = {
       this.W[k] = 0;
       this.VAL[k] = 0;
     }
-    this.load();
     this._lastDecay = Date.now();
+    this.load();
+    this.decay();
   },
 
   // how strongly the current context predicts "you're about to show up"
@@ -91,14 +92,17 @@ export const memory = {
     }
   },
 
-  // slow forgetting so stale expectations fade
+  // slow forgetting so stale expectations fade across sessions too
   decay() {
-    const now = Date.now(),
-      m = (now - this._lastDecay) / 60000;
+    const now = Date.now();
+    const prev = Number.isFinite(this._lastDecay) ? this._lastDecay : now;
+    const m = (now - prev) / 60000;
     if (m < 1) return;
     this._lastDecay = now;
-    const d = Math.pow(SOUL.tune.forgetPerMin, m);
-    for (const k of SOUL.senseKeys) this.W[k] *= d;
+    const d = Math.pow(SOUL.tune.forgetPerMin, Math.min(m, 60 * 24 * 30));
+    for (const k of SOUL.senseKeys) {
+      this.W[k] = Number.isFinite(this.W[k]) ? this.W[k] * d : 0;
+    }
   },
 
   // top contexts the guy associates with you showing up (for the readout)
@@ -116,8 +120,17 @@ export const memory = {
       const raw = localStorage.getItem(scopedKey(STORE_KEY));
       if (!raw) return;
       const o = JSON.parse(raw);
-      Object.assign(this.W, o.W || {});
-      Object.assign(this.VAL, o.VAL || {});
+      if (o && typeof o === "object") {
+        for (const k of SOUL.senseKeys) {
+          const w = Number(o.W?.[k]);
+          const v = Number(o.VAL?.[k]);
+          this.W[k] = Number.isFinite(w) ? Math.max(0, Math.min(1, w)) : 0;
+          this.VAL[k] = Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
+        }
+        if (Number.isFinite(Number(o.lastDecay))) {
+          this._lastDecay = Number(o.lastDecay);
+        }
+      }
     } catch {
       /* private mode / sandbox: stay in-memory */
     }
@@ -126,7 +139,7 @@ export const memory = {
     try {
       localStorage.setItem(
         scopedKey(STORE_KEY),
-        JSON.stringify({ W: this.W, VAL: this.VAL }),
+        JSON.stringify({ W: this.W, VAL: this.VAL, lastDecay: this._lastDecay }),
       );
     } catch {
       /* ignore */

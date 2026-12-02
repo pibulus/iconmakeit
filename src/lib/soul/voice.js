@@ -16,6 +16,7 @@ import { profileSummary } from "./userProfile.js";
 import { presenceLine } from "./presence.js";
 import { fascinationLine } from "./fascination.js";
 import { diaryLine } from "./diary.js";
+import { cadenceFor } from "./traits.js";
 import { onScopeChange, scopedKey } from "./storageScope.js";
 
 const KEY_K = "iconmakeit.soul.openrouter.key";
@@ -86,20 +87,29 @@ function prompt(kind, payload) {
       return `(announce TODAY'S brand-new fascination — it's in your prompt — like breaking news!! you woke up like this and you HAVE to tell your human)`;
     case "hijack":
       return `(your brain just went on a chaotic goblin obsession spiral about ${payload || "something shiny"}! blurt a funny dramatic mini-theory like it's urgent news)`;
+    case "visitor":
+      return `(ANOTHER tiny pixel critter just popped into your room to visit: ${payload || "a mysterious round friend"}!! greet them, inspect their look/hats, and react)`;
     case "idle":
     default:
       return `(say a short unprompted thought, to yourself)`;
   }
 }
 
-// —— reason-first protocol ——
-const REASON_PROTOCOL =
-  "\n\noutput format (follow EXACTLY): write 'THINK:' then AT MOST ~10 words of quick private scratch — " +
-  "what's happening + what would be the most FUN thing to blurt. keep it TINY; it's throwaway and " +
-  "never shown. THEN immediately on a new line write 'SAY:' followed by your ONE actual spoken line. " +
-  "you MUST always reach the SAY line. the SAY line is the ONLY thing shown, so put ALL " +
-  "your hyper kawaii gremlin energy THERE — short, simple, excited, in-character. exclamation marks " +
-  "and CAPS and repeated words are great when you're thrilled. no stage directions. nothing after the line.";
+// —— reason-first protocol (cadence-governed so chill hats stay chill) ——
+function reasonProtocol(cadence = "hyper") {
+  const voiceStyle =
+    cadence === "mumble"
+      ? "keep your mellow indie voice soft and lowercase: 'kinda nice', gentle sighs, ellipsis, NEVER scream in all-caps or spam exclamation marks."
+      : cadence === "regal"
+        ? "keep your voice softly theatrical, twinkly, and endearing — gentle decrees or fond gasps without yelling."
+        : "short, simple, excited, in-character — exclamation marks and CAPS when thrilled.";
+  return (
+    "\n\noutput format (follow EXACTLY): write 'THINK:' then AT MOST ~10 words of quick private scratch — " +
+    "what's happening + what would be the most FUN thing to blurt. keep it TINY; it's throwaway and " +
+    "never shown. THEN immediately on a new line write 'SAY:' followed by your ONE actual spoken line. " +
+    `you MUST always reach the SAY line. the SAY line is the ONLY thing shown: ${voiceStyle} no stage directions. nothing after the line.`
+  );
+}
 
 /**
  * Pull the clean spoken line out of a model reply:
@@ -139,7 +149,7 @@ export function parseSay(text) {
     .replace(/^(?:pet|creature|gremlin|assistant|me)\s*:\s*/i, "")
     .replace(/[*_`]+/g, "")
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
-    .replace(/["'“”]/g, "")
+    .replace(/["“”]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -219,17 +229,19 @@ function messagesFor(mood, kind, payload, look, extra = {}) {
   const userTurn = prompt(kind, payload);
   const profile = profileSummary();
   const presence = presenceLine({ firstEver: kind === "born" });
+  const cadence = cadenceFor();
+  // Put SOUL + format + active persona ahead of long lore so server char slicing never clips SAY:
   const system =
     `${SOUL.systemPrompt}` +
+    reasonProtocol(cadence) +
     `${look?.persona || ""}` +
+    `\nstate: ${stateLine(mood, look)}` +
     `${statSheetPersona()}` +
     `${fascinationLine()}` +
     `${diaryLine()}` +
-    `\nstate: ${stateLine(mood, look)}` +
     (profile ? `\n${profile}` : "") +
     presence +
-    (extra.addendum || "") +
-    REASON_PROTOCOL;
+    (extra.addendum || "");
   return [
     { role: "system", content: system },
     ...HISTORY,
@@ -295,12 +307,12 @@ export function probeServer() {
 }
 
 export async function canSpeak() {
-  if (settings.hasKey()) {
-    brainSource.set("byok");
-    return true;
-  }
   if (await probeServer()) {
     brainSource.set("server");
+    return true;
+  }
+  if (settings.hasKey()) {
+    brainSource.set("byok");
     return true;
   }
   if (await hasNanoAvailable()) {

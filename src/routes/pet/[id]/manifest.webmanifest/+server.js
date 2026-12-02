@@ -16,15 +16,16 @@ export const GET = ({ params }) => {
   if (!cfg) throw error(404, "no such pet");
 
   const name = cfg.name || "little guy";
+  const shortName = [...name].slice(0, 12).join("");
   const theme = cfg.customGradient
-    ? cfg.customGradient.split(",")[0]
+    ? cfg.customGradient.split(",")[0].split("@")[0]
     : iconThemes[cfg.theme]?.start || "#7c5cdb";
   const base = `/pet/${params.id}`;
 
   return json(
     {
       name: `${name} — a little glitch pet`,
-      short_name: name.slice(0, 12),
+      short_name: shortName,
       description: "a tiny alive icon, made with iconmakeit",
       start_url: base,
       scope: base,

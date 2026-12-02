@@ -26,6 +26,7 @@ import { paletteFromStops } from "$lib/mascotThemes.js";
 const STOP_KEYS = ["start", "mid1", "mid2", "mid3", "end"];
 
 let targetTheme = null;
+let lastPushedStr = "";
 
 // find the live gradient <stop> elements for the theme the mascot is rendering.
 function soulStops() {
@@ -40,14 +41,21 @@ export function ensureSoulTheme(theme) {
   setColourOwnedExternally(true);
 }
 
+const cleanHex = (s) => String(s || "").split("@")[0].trim();
+
 // The colourEngine's per-frame push: "#start,#end" → live stop-color attributes
 // on the mascot's actual gradient stops. Direct, wins over the (now-paused)
 // animator, instantly visible.
 export function pushColour(str) {
-  const [start, end] = String(str).split(",");
+  if (!str || str === lastPushedStr) return;
+  const parts = String(str).split(",");
+  const start = cleanHex(parts[0]);
+  const end = cleanHex(parts[parts.length - 1]);
   if (!start || !end) return;
-  const pal = paletteFromStops(start, end);
   const stops = soulStops();
+  if (!stops.length) return;
+  lastPushedStr = str;
+  const pal = paletteFromStops(start, end);
   STOP_KEYS.forEach((key, i) => {
     const stop = stops[i];
     if (stop && pal[key]) {
@@ -60,6 +68,7 @@ export function pushColour(str) {
 // On sleep: hand colour back to the animator (it resumes writing the user theme's
 // stop colours on its next frame, restoring the resting look).
 export function clearSoulColour() {
+  lastPushedStr = "";
   setColourOwnedExternally(false);
   targetTheme = null;
 }

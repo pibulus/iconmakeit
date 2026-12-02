@@ -85,7 +85,18 @@ function isTruncatedThinkOnly(text) {
 }
 
 function normalizeText(raw) {
-  const cleaned = stripThinkingTags(raw)
+  let cleaned = stripThinkingTags(raw).trim();
+  if (!cleaned) return null;
+
+  const sayIdx = cleaned.toUpperCase().lastIndexOf("SAY:");
+  if (sayIdx >= 0) {
+    cleaned = cleaned.slice(sayIdx + 4).trim();
+  } else if (isTruncatedThinkOnly(cleaned)) {
+    return null;
+  }
+
+  cleaned = cleaned
+    .replace(/^\s*THINK\s*:.*?SAY\s*:/is, "")
     .replace(/^["']|["']$/g, "")
     .trim();
   if (!cleaned || isTruncatedThinkOnly(cleaned)) return null;
@@ -251,19 +262,11 @@ async function tryOpenRouter(
   return null;
 }
 
-// GET /api/soul — cheap capability probe.
+// GET /api/soul — cheap capability probe (zero vendor fingerprint).
 export function GET() {
   const { groqKey, geminiKey, openrouterKey } = getKeys();
-  const mode = groqKey
-    ? "groq"
-    : geminiKey
-      ? "gemma"
-      : openrouterKey
-        ? "openrouter"
-        : "offline";
   return json({
     ready: Boolean(groqKey || geminiKey || openrouterKey),
-    mode,
   });
 }
 
@@ -298,7 +301,7 @@ export async function POST(event) {
   } catch {
     return json({ text: null, error: "bad body" }, { status: 400 });
   }
-  if (rawText.length > MAX_BODY_BYTES) {
+  if (Buffer.byteLength(rawText, "utf8") > MAX_BODY_BYTES) {
     return json({ text: null, error: "payload too large" }, { status: 413 });
   }
 
@@ -352,9 +355,10 @@ export async function POST(event) {
     ? requestedModel
     : DEFAULT_OPENROUTER_MODEL;
 
+  const rawMax = Number(body?.max_tokens);
   const maxTokens = Math.min(
     200,
-    Math.max(16, Math.round(Number(body?.max_tokens) || 130)),
+    Math.max(16, Math.round(Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 130)),
   );
   const rawTemp = Number(body?.temperature);
   const temperature = Number.isFinite(rawTemp)
@@ -389,7 +393,7 @@ export async function POST(event) {
   }
 
   if (hit) {
-    return json({ text: hit.text, provider: hit.provider });
+    return json({ text: hit.text });
   }
 
   return json({ text: null, error: "upstream" }, { status: 502 });

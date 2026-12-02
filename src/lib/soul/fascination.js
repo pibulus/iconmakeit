@@ -71,7 +71,12 @@ export function dailyFascination() {
   const today = todayKey();
   const P = pool();
   let cur = load();
-  if (!cur || cur.date !== today) {
+  if (
+    !cur ||
+    cur.date !== today ||
+    typeof cur.item !== "string" ||
+    !cur.item.trim()
+  ) {
     // avoid rolling yesterday's again — a new day deserves a new obsession
     let item = P[(Math.random() * P.length) | 0];
     if (cur?.item && P.length > 1) {

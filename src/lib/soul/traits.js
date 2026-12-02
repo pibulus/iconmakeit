@@ -219,6 +219,20 @@ export function assemblePersona() {
   };
 }
 
+const MUMBLE_HATS = new Set(["beanie", "floppy-hat", "sombrero", "pipe"]);
+const REGAL_HATS = new Set(["crown", "monocle", "top-hat", "bowler"]);
+const HYPER_HATS = new Set(["party-hat", "cap", "pirate-patch"]);
+
+/** Derive speech cadence ("mumble" | "regal" | "hyper") from active hats. */
+export function cadenceFor(s = get(iconState)) {
+  const acc = (s?.accessories || []).filter((n) => n && n !== "none");
+  if (acc.some((n) => MUMBLE_HATS.has(n)) && !acc.some((n) => HYPER_HATS.has(n)))
+    return "mumble";
+  if (acc.some((n) => REGAL_HATS.has(n)) && !acc.some((n) => HYPER_HATS.has(n)))
+    return "regal";
+  return "hyper";
+}
+
 // A short, human label for the strongest trait — used in the "just noticed"
 // first comment before it fully gets into character.
 export function traitHeadlineLabel(name) {

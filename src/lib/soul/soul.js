@@ -23,10 +23,15 @@ import {
   clearHistory,
 } from "./voice.js";
 import { createCreatureFx } from "./creatureFx.js";
-import { describeSelf, selfSignature } from "./describeSelf.js";
+import { describeSelf, describeShape, selfSignature } from "./describeSelf.js";
 import { assemblePersona, traitHeadlineLabel } from "./traits.js";
 import { createColourEngine, restingStopsFrom } from "./colourEngine.js";
-import { loadStatSheet, driftStatSheet, getStatSheet } from "./statSheet.js";
+import {
+  loadStatSheet,
+  driftStatSheet,
+  getStatSheet,
+  wipeStatSheet,
+} from "./statSheet.js";
 import { rollRegister } from "./register.js";
 import {
   loadProfile,
@@ -48,14 +53,21 @@ import {
   pushColour,
   clearSoulColour,
 } from "./soulThemeEngine.js";
-import { setSoulScope } from "./storageScope.js";
+import { scopedKey, setSoulScope } from "./storageScope.js";
 import { iconState, patchState } from "$lib/iconState.js";
-import { setTheme as setEngineTheme } from "$lib/components/mascot/index.js";
+import {
+  ACCESSORIES,
+  setTheme as setEngineTheme,
+} from "$lib/components/mascot/index.js";
 import {
   speakChirp,
   playSnack,
   playTaffySnap,
   playMutate,
+  playBonk,
+  playSlingshot,
+  playJackpot,
+  playNote,
 } from "$lib/soundService.js";
 
 // —— public stores the UI subscribes to ——
@@ -65,6 +77,7 @@ export const speechStore = writable(null); // { text, id, durationMs, kind } | n
 export const speechThinking = writable(false); // true ONLY while awaiting a typed reply
 export const keyConnected = writable(false); // cloud or local nano brain ready?
 export const petNameStore = writable(""); // active pet name (studio = "")
+export const soulRevision = writable(0); // bumps on wake/moments/wipe so BrainDrawer refreshes live
 
 // —— private mutable body state ——
 const body = {
@@ -76,6 +89,87 @@ const body = {
   mood: null,
 };
 
+const BODY_KEY = "iconmakeit.soul.body.v1";
+const TAPS_KEY = "iconmakeit.soul.taps.v1";
+
+function bumpRevision() {
+  soulRevision.update((n) => n + 1);
+}
+
+function keepMoment(text) {
+  recordMoment(text);
+  bumpRevision();
+}
+
+function loadBodyVitals() {
+  body.hunger = 0.25;
+  body.stim = 0;
+  body.lastTended = Date.now();
+  try {
+    const raw = localStorage.getItem(scopedKey(BODY_KEY));
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    const prevTended = Number(o?.lastTended);
+    const prevHunger = Number(o?.hunger);
+    const now = Date.now();
+    if (Number.isFinite(prevTended) && prevTended > 0 && prevTended <= now) {
+      const elapsedMins = Math.min(60 * 24 * 14, (now - prevTended) / 60000);
+      const baseHunger = Number.isFinite(prevHunger) ? prevHunger : 0.25;
+      body.hunger = Math.max(
+        0,
+        Math.min(1, baseHunger + (SOUL.tune.hungerRisePerMin * elapsedMins) / 4),
+      );
+      body.lastTended = prevTended;
+    } else if (Number.isFinite(prevHunger)) {
+      body.hunger = Math.max(0, Math.min(1, prevHunger));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function saveBodyVitals() {
+  try {
+    localStorage.setItem(
+      scopedKey(BODY_KEY),
+      JSON.stringify({ hunger: body.hunger, lastTended: body.lastTended }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+let tapCount = 0;
+function loadTapCount() {
+  try {
+    const raw = Number(localStorage.getItem(scopedKey(TAPS_KEY)));
+    tapCount = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+  } catch {
+    tapCount = 0;
+  }
+}
+
+function nextTapCount() {
+  tapCount += 1;
+  try {
+    localStorage.setItem(scopedKey(TAPS_KEY), String(tapCount));
+  } catch {
+    /* ignore */
+  }
+  return tapCount;
+}
+
+let cursedRestore = null;
+let cursedTimer = null;
+function restoreCurse() {
+  clearTimeout(cursedTimer);
+  cursedTimer = null;
+  if (!cursedRestore) return;
+  const prev = cursedRestore;
+  cursedRestore = null;
+  patchState(prev);
+}
+
 let activePetName = "";
 let tickTimer = null;
 let autoTimer = null;
@@ -85,7 +179,9 @@ let speechSeq = 0;
 
 // —— strict speech arbiter ——
 const SPEECH_PRIORITY = {
+  jackpot: 3,
   talk: 3,
+  visitor: 3,
   fed: 2,
   snack: 2,
   overstim: 2,
@@ -157,7 +253,7 @@ function startWatch() {
     body.lastTended = now;
     noteEvent(`changed your ${what}`);
     if (Math.random() < 0.3 && !what.startsWith("outfit"))
-      recordMoment(`the day you got ${what}`);
+      keepMoment(`the day you got ${what}`);
     say("changed", what);
   });
 }
@@ -180,9 +276,13 @@ function startFx() {
     getPetEl: () => document.querySelector(".mascot-box"),
     getMood: () => get(moodStore),
     colour,
-    onSnap: (mag) => {
-      playTaffySnap(mag);
-      stretchSoul(mag);
+    onSnap: (mag, meta) => {
+      if (meta?.slingshot) playSlingshot();
+      else playTaffySnap(mag);
+      stretchSoul(mag, meta);
+    },
+    onBonk: () => {
+      playBonk();
     },
   });
 }
@@ -238,6 +338,21 @@ function applyMoodLook(mood) {
   } catch {
     /* SSR/no DOM — fine */
   }
+}
+
+function showLocalBubble(line, kind = "jackpot", durationMs = 6200) {
+  if (!get(alive) || !line) return;
+  speechEpoch++;
+  activeAbort?.abort();
+  activeAbort = null;
+  activePriority = SPEECH_PRIORITY[kind] ?? 2;
+  body.speaking = false;
+  speechThinking.set(false);
+  bubbleClearAt = Date.now() + durationMs;
+  speechStore.set({ text: line, id: ++speechSeq, durationMs, kind });
+  setTimeout(() => {
+    if (Date.now() >= bubbleClearAt) activePriority = -1;
+  }, durationMs + 50);
 }
 
 // —— arbitrated speech path — single bubble, zero overlapping turns ——
@@ -320,26 +435,50 @@ export function pokeSoul() {
   noteEvent("gave you a little poke");
   fx?.poke(1);
   fx?.burst(1 + (Math.random() < 0.4 ? 1 : 0));
+
+  // Lucky-Number Jackpot Ritual: Nth tap matching luckyNumber wakes an offline omen
+  const n = nextTapCount();
+  const sheet = getStatSheet();
+  const lucky = Math.max(3, Number(sheet.tastes?.luckyNumber) || 7);
+  if (n > 0 && n % lucky === 0) {
+    colour?.impulse(["#ffd95e", "#c969a8"], 0.95, 1.4);
+    fx?.burst(4);
+    fx?.poke(1.25);
+    playJackpot();
+    keepMoment(`tap #${n} cracked open a little lucky seam`);
+    const topic = dailyFascination().item || sheet.interest;
+    showLocalBubble(
+      `✦ tap #${n} lucky omen!! stars point straight at ${topic}`,
+      "jackpot",
+      6400,
+    );
+    return;
+  }
+
   colour?.impulse(["#ff9ad2", "#ff5fa8"], 0.35, 0.3);
   if (body.stim > SOUL.tune.overstimAt) {
     colour?.impulse(["#ffffff", "#ffd0f0"], 0.6, 0.5);
-    recordMoment("the time you got poked until you saw stars");
+    keepMoment("saw spinning stars after too many pokes");
     say("overstim");
   } else if (Math.random() < 0.35) {
     say("poke");
   }
 }
 
-export function stretchSoul(magnitude = 1) {
+export function stretchSoul(magnitude = 1, meta = {}) {
   if (!get(alive)) return;
   const mag = Math.max(0.2, Math.min(1.5, Number(magnitude) || 1));
   body.lastTended = Date.now();
   body.stim = Math.min(1.6, body.stim + SOUL.tune.stimPerPoke * 1.1 * mag);
   memory.learnTend(senseVector());
   noteEvent("stretched you like taffy");
-  fx?.burst(2);
-  colour?.impulse(["#b8f3ff", "#e8b5ff"], 0.45, 0.45);
-  if (Math.random() < 0.65) {
+  fx?.burst(meta?.slingshot ? 4 : 2);
+  colour?.impulse(
+    meta?.slingshot ? ["#ffd95e", "#7c5cdb"] : ["#b8f3ff", "#e8b5ff"],
+    meta?.slingshot ? 0.72 : 0.45,
+    0.55,
+  );
+  if (meta?.slingshot || Math.random() < 0.65) {
     say("stretch");
   }
 }
@@ -351,7 +490,7 @@ export function feedSoul(colourName, hex) {
   memory.learnTend(senseVector());
   noteEvent(`fed you something ${colourName || "colourful"}`);
   if (Math.random() < 0.35)
-    recordMoment(`your human fed you something ${colourName || "colourful"}`);
+    keepMoment(`ate something ${colourName || "colourful"}`);
   if (hex) colour?.impulse(hex, 0.8, 1.1);
   fx?.poke(0.8);
   fx?.burst(2);
@@ -366,8 +505,36 @@ export function feedSnack(snack) {
   body.lastTended = Date.now();
   memory.learnTend(senseVector());
   noteEvent(`fed you ${label}`);
-  recordMoment(`your human fed you ${label}`);
+  keepMoment(`ate ${label}`);
   if (snack.hex) colour?.impulse(snack.hex, 0.85, 1.15);
+
+  if (snack.cursed) {
+    // Temporarily scramble wonk + accessories for 8 seconds before snapping back!
+    const cur = get(iconState);
+    if (!cursedRestore) {
+      cursedRestore = {
+        shape: cur.shape ? { ...cur.shape } : null,
+        accessories: [...(cur.accessories || [])],
+      };
+    }
+    const pool = Object.keys(ACCESSORIES).filter((k) => k !== "none");
+    const wildHat = pool[(Math.random() * pool.length) | 0] || "party-hat";
+    const nextAcc = (cur.accessories || []).includes(wildHat)
+      ? [wildHat]
+      : [...(cur.accessories || []).slice(0, 2), wildHat];
+    patchState({
+      shape: cur.shape ? { ...cur.shape, wonk: 0.92 } : cur.shape,
+      accessories: nextAcc,
+    });
+    clearTimeout(cursedTimer);
+    cursedTimer = trackTimeout(restoreCurse, 8000);
+    playMutate();
+    fx?.poke(1.1);
+    fx?.burst(4);
+    say("hijack", "pocket lint warp-glitch");
+    return;
+  }
+
   playSnack();
   fx?.poke(0.85);
   fx?.burst(2);
@@ -390,6 +557,22 @@ export function zapChaos() {
   say("hijack", topic);
 }
 
+export function blushColour(hex) {
+  if (!get(alive) || !hex) return;
+  colour?.impulse(hex, 0.92, 1.25);
+  fx?.burst(2);
+  playNote(659.25, "sparkle", 0.16, 0.022);
+}
+
+export function greetVisitor(visitorSummary) {
+  if (!get(alive)) return;
+  body.lastTended = Date.now();
+  body.stim = Math.min(1.5, body.stim + 0.18);
+  fx?.poke(0.95);
+  fx?.burst(3);
+  say("visitor", visitorSummary);
+}
+
 export function tellSoul(text) {
   if (!get(alive) || !text) return;
   body.lastTended = Date.now();
@@ -398,7 +581,7 @@ export function tellSoul(text) {
   if (learnedKey) {
     const slot = SLOTS.find((s) => s.key === learnedKey);
     if (slot)
-      recordMoment(`the day you learned ${slot.label} ${text.slice(0, 40)}`);
+      keepMoment(`learned ${slot.label} ${text.slice(0, 40)}`);
   }
   say("talk", text);
 }
@@ -421,11 +604,23 @@ async function refreshConnection() {
 
 export function forgetEverything() {
   memory.wipe();
+  wipeStatSheet();
   wipeProfile();
   wipeDiary();
   wipeFascination();
   clearHistory();
+  try {
+    localStorage.removeItem(scopedKey(BODY_KEY));
+    localStorage.removeItem(scopedKey(TAPS_KEY));
+  } catch {
+    /* ignore */
+  }
+  tapCount = 0;
+  body.hunger = 0.25;
+  body.stim = 0;
+  body.lastTended = Date.now();
   speechStore.set(null);
+  bumpRevision();
 }
 
 // —— the main loop (1s) ——
@@ -449,6 +644,7 @@ function tick() {
 
   if (Date.now() - body.lastSave > SOUL.tune.saveThrottleMs) {
     memory.save();
+    saveBodyVitals();
     body.lastSave = Date.now();
   }
 }
@@ -502,6 +698,8 @@ export function wake({ scopeId = "studio", petName = "" } = {}) {
   loadHistory();
   loadStatSheet();
   loadProfile();
+  loadBodyVitals();
+  loadTapCount();
 
   const rest = restingStopsFrom(s);
   ensureSoulTheme(s.theme);
@@ -512,7 +710,6 @@ export function wake({ scopeId = "studio", petName = "" } = {}) {
   colour.setResting(rest);
 
   alive.set(true);
-  body.lastTended = Date.now();
   startFx();
   startWatch();
   tick();
@@ -521,12 +718,14 @@ export function wake({ scopeId = "studio", petName = "" } = {}) {
   fx?.startAmbient();
   fx?.poke(1);
   say("born");
-  trackTimeout(touchSeen, 2500);
+  trackTimeout(() => {
+    touchSeen();
+    body.lastTended = Date.now();
+    saveBodyVitals();
+  }, 2500);
 
   if (!recentMoments(1).length) {
-    recordMoment(
-      `the day you first woke up (a little ${get(iconState).shape?.base || "blob"} blinking at the light)`,
-    );
+    keepMoment(`first woke up (${describeShape()} blinking at the light)`);
   }
   if (dailyFascination().isNew) {
     trackTimeout(() => {
@@ -538,14 +737,16 @@ export function wake({ scopeId = "studio", petName = "" } = {}) {
   trackTimeout(() => {
     const w = readWorld();
     if (w.weather?.desc && w.weather.code >= 61)
-      recordMoment(
+      keepMoment(
         `it was ${w.weather.desc}${w.city ? ` in ${w.city}` : ""} that day`,
       );
   }, 5000);
+  bumpRevision();
 }
 
 export function sleep() {
   if (!get(alive)) return;
+  restoreCurse();
 
   speechEpoch++;
   activeAbort?.abort();
@@ -567,6 +768,7 @@ export function sleep() {
   clearSoulColour();
   dumpHistory();
   memory.save();
+  saveBodyVitals();
 
   alive.set(false);
   moodStore.set(null);

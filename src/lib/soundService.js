@@ -148,6 +148,75 @@ const CUES = {
       [{ frequency: 520, duration: 0.042, gain: 0.014, voice: "bloom" }],
     ],
   },
+  bonk: {
+    cooldownMs: 140,
+    detuneCents: 25,
+    variants: [
+      [
+        { frequency: 240, duration: 0.07, gain: 0.028, voice: "knock" },
+        {
+          frequency: 360,
+          duration: 0.06,
+          gain: 0.018,
+          voice: "tap",
+          offset: 0.035,
+        },
+      ],
+    ],
+  },
+  slingshot: {
+    cooldownMs: 180,
+    detuneCents: 18,
+    variants: [
+      [
+        { frequency: 392, duration: 0.055, gain: 0.024, voice: "bloom" },
+        {
+          frequency: 587.33,
+          duration: 0.06,
+          gain: 0.024,
+          voice: "sparkle",
+          offset: 0.045,
+        },
+        {
+          frequency: 987.77,
+          duration: 0.1,
+          gain: 0.024,
+          voice: "sparkle",
+          offset: 0.09,
+        },
+      ],
+    ],
+  },
+  jackpot: {
+    cooldownMs: 300,
+    detuneCents: 10,
+    variants: [
+      [
+        { frequency: 523.25, duration: 0.07, gain: 0.026, voice: "sparkle" },
+        {
+          frequency: 659.25,
+          duration: 0.07,
+          gain: 0.026,
+          voice: "sparkle",
+          offset: 0.06,
+        },
+        {
+          frequency: 783.99,
+          duration: 0.08,
+          gain: 0.026,
+          voice: "bloom",
+          offset: 0.12,
+        },
+        {
+          frequency: 1046.5,
+          duration: 0.14,
+          gain: 0.028,
+          voice: "sparkle",
+          offset: 0.18,
+        },
+      ],
+    ],
+  },
 };
 
 const MOOD_PITCH = {
@@ -229,6 +298,28 @@ export function playMutate() {
 
 export function playHatch() {
   play("success");
+}
+
+export function playBonk() {
+  play("bonk");
+}
+
+export function playSlingshot() {
+  play("slingshot");
+}
+
+export function playJackpot() {
+  play("jackpot");
+}
+
+export function playNote(
+  frequency = 523.25,
+  voice = "bloom",
+  duration = 0.16,
+  gain = 0.022,
+  delay = 0,
+) {
+  play("chirp", { frequency, voice, duration, gain, delay, force: true });
 }
 
 export function setSoundEnabled(on) {

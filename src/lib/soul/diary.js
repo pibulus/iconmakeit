@@ -44,17 +44,28 @@ function save() {
  * so poke-spam doesn't fill the diary with one memory.
  */
 export function recordMoment(text) {
-  if (!text) return;
+  if (!text || typeof text !== "string") return;
   const d = load();
   const dayMs = 24 * 60 * 60 * 1000;
-  if (d.some((e) => e.text === text && Date.now() - e.at < dayMs)) return;
+  if (
+    d.some(
+      (e) =>
+        e &&
+        e.text === text &&
+        Number.isFinite(Number(e.at)) &&
+        Date.now() - Number(e.at) < dayMs,
+    )
+  )
+    return;
   d.unshift({ at: Date.now(), text });
   while (d.length > MAX) d.pop();
   save();
 }
 
 function ageWord(at) {
-  const ms = Date.now() - at;
+  const ts = Number(at);
+  if (!Number.isFinite(ts)) return "just now";
+  const ms = Math.max(0, Date.now() - ts);
   const hrs = ms / 3600000;
   if (hrs < 1) return "just now";
   if (hrs < 20) return "earlier today";

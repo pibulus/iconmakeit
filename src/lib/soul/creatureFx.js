@@ -35,7 +35,8 @@ export function createCreatureFx({
   getPetEl,
   getMood,
   colour, // optional colour engine — its .frame(now) is driven by this RAF
-  onSnap, // optional callback(magnitude) when user releases a taffy drag
+  onSnap, // optional callback(magnitude, { slingshot }) when user releases a taffy drag
+  onBonk, // optional callback() when bouncing off ceiling
 }) {
   const mood = () => getMood() || { name: "content", energy: 0.4, glitch: 0 };
   const bounceEl = () => getBounceEl?.() || null;
@@ -49,13 +50,15 @@ export function createCreatureFx({
   let ty = 0; // vertical taffy offset (px)
   let vtx = 0; // taffy velocity X
   let vty = 0; // taffy velocity Y
+  let spinDeg = 0; // super-slingshot rotation
+  let bonkFrames = 0;
   let dragging = false;
   let raf = null;
   let running = true;
 
-  // each poke adds upward velocity; rapid pokes STACK → he climbs higher.
+  // each poke adds upward velocity (capped so 47 clicks/s bounces off ceiling instead of orbiting)
   function poke(strength = 1) {
-    vy = Math.min(vy, -9 * strength);
+    vy = Math.max(-24, Math.min(vy, -9 * strength));
     wasSettled = false;
   }
 
@@ -80,6 +83,11 @@ export function createCreatureFx({
     dragStartX = e.clientX;
     dragStartY = e.clientY;
     dragMoved = false;
+    try {
+      attachedEl?.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore unsupported / synthetic events */
+    }
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
@@ -109,6 +117,13 @@ export function createCreatureFx({
     if (e.pointerId !== activePointerId) return;
     activePointerId = null;
     clearDragListeners();
+    try {
+      if (attachedEl?.hasPointerCapture?.(e.pointerId)) {
+        attachedEl.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      /* ignore */
+    }
     if (attachedEl) attachedEl.style.cursor = "";
     if (!dragMoved) return;
     dragging = false;
@@ -120,16 +135,21 @@ export function createCreatureFx({
     }, 300);
 
     const mag = Math.min(1.5, Math.max(0.25, Math.hypot(tx, ty) / 24));
+    const slingshot = mag >= 1.25;
+    if (slingshot && !reduce) {
+      spinDeg = tx >= 0 ? 360 : -360;
+    }
     // underdamped release velocity opposite pull direction for snappy boing
-    vtx = -tx * 0.25;
-    vty = -ty * 0.25;
+    vtx = -tx * (slingshot ? 0.34 : 0.25);
+    vty = -ty * (slingshot ? 0.34 : 0.25);
     if (reduce) {
       tx *= 0.25;
       ty *= 0.25;
       vtx = 0;
       vty = 0;
+      spinDeg = 0;
     }
-    onSnap?.(mag);
+    onSnap?.(mag, { slingshot });
   }
 
   function onCaptureClick(e) {
@@ -168,10 +188,21 @@ export function createCreatureFx({
     ensureDragAttached();
     colour?.frame(t);
 
-    // gravity + floor bounce + taffy release spring (two substeps per 30fps tick)
+    // gravity + ceiling bonk + floor bounce + taffy release spring (two substeps per 30fps tick)
     for (let i = 0; i < 2; i++) {
       vy += 0.9;
       py += vy;
+      if (py <= -82) {
+        py = -82;
+        if (vy < -1.5) {
+          vy = Math.abs(vy) * 0.45 + 2.5;
+          bonkFrames = 5;
+          float("✦ *bonk*", "emote");
+          onBonk?.();
+        } else {
+          vy = Math.max(0, vy);
+        }
+      }
       if (py > 0) {
         py = 0;
         vy *= -0.55;
@@ -192,6 +223,11 @@ export function createCreatureFx({
           vty = 0;
         }
       }
+
+      if (spinDeg !== 0) {
+        spinDeg *= 0.84;
+        if (Math.abs(spinDeg) < 1) spinDeg = 0;
+      }
     }
 
     const settled =
@@ -201,17 +237,23 @@ export function createCreatureFx({
       tx === 0 &&
       ty === 0 &&
       vtx === 0 &&
-      vty === 0;
+      vty === 0 &&
+      spinDeg === 0 &&
+      bonkFrames === 0;
     if (settled && wasSettled) return;
     wasSettled = settled;
 
-    // squash/stretch from bounce velocity + taffy displacement
+    // squash/stretch from bounce velocity + taffy displacement + ceiling bonk pancake
     const bounceStretch = Math.max(-0.12, Math.min(0.16, -vy * 0.018));
     const pullMag = Math.min(0.24, Math.hypot(tx, ty) / 140);
     const taffyDelta = Math.abs(ty) >= Math.abs(tx) ? pullMag : -pullMag * 0.55;
-    const sy = Math.max(0.76, Math.min(1.3, 1 + bounceStretch + taffyDelta));
+    let sy = Math.max(0.76, Math.min(1.3, 1 + bounceStretch + taffyDelta));
+    if (bonkFrames > 0) {
+      bonkFrames--;
+      sy = 0.66;
+    }
     const sx = 1 / sy;
-    const rot = Math.max(-14, Math.min(14, tx * 0.35));
+    const rot = Math.max(-14, Math.min(14, tx * 0.35)) + spinDeg;
 
     const el = bounceEl();
     if (el) {
@@ -249,7 +291,7 @@ export function createCreatureFx({
       }
     }
     const down = Math.sin(ang) > 0;
-    const rad = 44 + Math.random() * 78;
+    const rad = Math.max(54, (pr.width || 110) * 0.56) + Math.random() * 54;
     const ox = cx + Math.cos(ang) * rad;
     const oy = cy + Math.sin(ang) * rad * (down ? 0.5 : 0.85);
 

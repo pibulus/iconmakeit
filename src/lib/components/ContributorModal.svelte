@@ -2,6 +2,7 @@
   // iconmakeit Contributor modal — $9/year, soft 1-year. Self-contained dialog in
   // iconmakeit's pastel neo-toybrut style. Mirrors the family supporter modals
   // (shared Modal shell).
+  import { dev } from "$app/environment";
   import Modal from "./Modal.svelte";
   import {
     isSupporter,
@@ -37,7 +38,9 @@
   {#if $isSupporter}
     <h2 id="contrib-title" class="title">You're a Contributor</h2>
     <p class="thanks">Thank you! Every export, every drawing, every wild combo is yours. 💜</p>
-    <button class="ghost" on:click={() => setSupporter(false)}>(dev) turn off</button>
+    {#if dev}
+      <button class="ghost" on:click={() => setSupporter(false)}>(dev) turn off</button>
+    {/if}
   {:else}
     <p class="eyebrow">Contributor</p>
     <h2 id="contrib-title" class="title">Ship the whole set</h2>
@@ -81,7 +84,9 @@
       <p class="hint">Codes are for gifts and your other devices.</p>
     </div>
 
-    <button class="ghost" on:click={() => setSupporter(true)}>(dev) simulate</button>
+    {#if dev}
+      <button class="ghost" on:click={() => setSupporter(true)}>(dev) simulate</button>
+    {/if}
   {/if}
 
   <p class="fine">{FREE_BLURB}</p>
