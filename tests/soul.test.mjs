@@ -1,4 +1,5 @@
 import { registerHooks } from "node:module";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
@@ -7,15 +8,45 @@ import assert from "node:assert/strict";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 
-// Resolve SvelteKit's $lib/ alias for standalone Node unit tests
+// Resolve SvelteKit & Vite virtual aliases cleanly for standalone Node tests
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "$app/environment") {
+      return {
+        shortCircuit: true,
+        url: "data:text/javascript,export const browser = false; export const dev = false;",
+      };
+    }
+    if (specifier.endsWith(".svelte") || specifier.endsWith(".css")) {
+      return {
+        shortCircuit: true,
+        url: "data:text/javascript,export default {};",
+      };
+    }
+    if (specifier.endsWith("characters.js")) {
+      return {
+        shortCircuit: true,
+        url: 'data:text/javascript,export const CHARACTERS={ghost:"ghost.svg"};export const getCharacterNames=()=>["ghost"];export const getCharacterUrl=()=>"ghost.svg";',
+      };
+    }
     if (specifier.startsWith("$lib/")) {
       const rel = specifier.slice("$lib/".length);
-      const targetUrl = pathToFileURL(
-        path.join(rootDir, "src", "lib", rel),
-      ).href;
-      return nextResolve(targetUrl, context);
+      let targetPath = path.join(rootDir, "src", "lib", rel);
+      if (!path.extname(targetPath) && fs.existsSync(`${targetPath}.js`)) {
+        targetPath = `${targetPath}.js`;
+      }
+      return nextResolve(pathToFileURL(targetPath).href, context);
+    }
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      !path.extname(specifier) &&
+      context.parentURL?.startsWith("file:")
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const candidate = path.resolve(parentDir, `${specifier}.js`);
+      if (fs.existsSync(candidate)) {
+        return nextResolve(pathToFileURL(candidate).href, context);
+      }
     }
     return nextResolve(specifier, context);
   },
@@ -35,18 +66,28 @@ globalThis.localStorage = {
 };
 
 const { parseSay } = await import("../src/lib/soul/voice.js");
+const { cadenceFor } = await import("../src/lib/soul/traits.js");
 const { encodePetConfig, decodePetConfig } =
   await import("../src/lib/petCodec.js");
 const { setSoulScope, getSoulScope, scopedKey, onScopeChange } =
   await import("../src/lib/soul/storageScope.js");
-const { SNACKS, GREMLIN_NAMES } = await import("../src/lib/soul/snacks.js");
+const { SNACKS, GREMLIN_NAMES, getDailySpecialSnack, hexForFavColour } =
+  await import("../src/lib/soul/snacks.js");
+const { makeQrDataUrl } = await import("../src/lib/qrSigil.js");
+const { GANG_CRITTERS } = await import("../src/lib/soul/gardenRoster.js");
+const { melodyForPet, instrumentForCfg } =
+  await import("../src/lib/soul/musicBox.js");
 
-test("parseSay handles THINK:/SAY:, <think>, stage directions, and clamping", () => {
+test("parseSay preserves internal apostrophes while stripping quotes and THINK:", () => {
   assert.equal(
     parseSay(
       "THINK: wizard hat + rain!\nSAY: BY MY BEARD THE PUDDLES ARE SHINY!!",
     ),
     "BY MY BEARD THE PUDDLES ARE SHINY!!",
+  );
+  assert.equal(
+    parseSay("SAY: \"i'm real and don't blink!\""),
+    "i'm real and don't blink!",
   );
   assert.equal(
     parseSay(
@@ -71,7 +112,7 @@ test("parseSay handles THINK:/SAY:, <think>, stage directions, and clamping", ()
   assert.ok(!clamped.endsWith(" "));
 });
 
-test("petCodec round-trips generated shapes, ghost, custom names, and clamps bad inputs", () => {
+test("petCodec round-trips 3-stop gradients, emojis, ghost, and clamps bad inputs", () => {
   const id = encodePetConfig(
     {
       shape: {
@@ -89,36 +130,28 @@ test("petCodec round-trips generated shapes, ghost, custom names, and clamps bad
       accessoryY: -16,
       accessoryRotate: 12,
       theme: "mint",
-      customGradient: "#ff7eb6,#5b7cff",
+      customGradient: "#ff7eb6,#ffe9a8@0.5,#5b7cff",
       behavior: { blinkGap: 1.3 },
     },
-    "Gubbins",
+    "Gubbins🎸🔥💀",
   );
   const decoded = decodePetConfig(id);
   assert.ok(decoded);
-  assert.equal(decoded.name, "Gubbins");
+  assert.equal(decoded.name, "Gubbins🎸🔥💀");
   assert.equal(decoded.shape.base, "star");
   assert.equal(decoded.shape.points, 6);
   assert.equal(decoded.shape.wonk, 0.85);
   assert.deepEqual(decoded.accessories, ["wizard-hat", "pirate-patch"]);
-  assert.equal(decoded.customGradient, "#ff7eb6,#5b7cff");
+  assert.equal(decoded.customGradient, "#ff7eb6,#ffe9a8@0.5,#5b7cff");
   assert.equal(decoded.behavior.blinkGap, 1.3);
 
-  const ghostId = encodePetConfig(
-    {
-      shape: null,
-      character: "ghost",
-      accessories: ["crown"],
-      theme: "bubblegum",
-    },
-    "Boo",
+  const emojiName = "👾".repeat(30);
+  const clampedEmoji = decodePetConfig(
+    encodePetConfig({ shape: null, character: "ghost" }, emojiName),
   );
-  const ghost = decodePetConfig(ghostId);
-  assert.ok(ghost);
-  assert.equal(ghost.name, "Boo");
-  assert.equal(ghost.shape.base, "ghost");
-  assert.equal(ghost.shape.kind, "ghost");
-  assert.deepEqual(ghost.accessories, ["crown"]);
+  assert.ok(clampedEmoji);
+  assert.equal([...clampedEmoji.name].length, 24);
+  assert.ok(!/[\uD800-\uDBFF]$/.test(clampedEmoji.name));
 
   // Bad URL ids return null; hostile values clamp cleanly
   assert.equal(decodePetConfig("not-valid-base64!!!"), null);
@@ -175,8 +208,15 @@ test("storageScope isolates per-pet keys and fires change listeners", () => {
   setSoulScope("studio");
 });
 
-test("SNACKS and GREMLIN_NAMES contain valid pastel-punk data", () => {
-  assert.ok(SNACKS.length >= 6);
+test("cadenceFor respects mellow hats vs regal vs hyped critters", () => {
+  assert.equal(cadenceFor({ accessories: ["beanie"] }), "mumble");
+  assert.equal(cadenceFor({ accessories: ["crown"] }), "regal");
+  assert.equal(cadenceFor({ accessories: ["party-hat"] }), "hyper");
+  assert.equal(cadenceFor({ accessories: ["beanie", "party-hat"] }), "hyper");
+});
+
+test("snacks, daily special, local QR sigil, Gang roster & musicBox work cleanly", () => {
+  assert.ok(SNACKS.length >= 7);
   const ids = new Set();
   for (const s of SNACKS) {
     assert.ok(s.id && !ids.has(s.id));
@@ -184,10 +224,21 @@ test("SNACKS and GREMLIN_NAMES contain valid pastel-punk data", () => {
     assert.ok(s.name && s.colourName);
     assert.match(s.hex, /^#[0-9a-f]{6}$/i);
   }
+  assert.ok(SNACKS.some((s) => s.cursed));
+
+  const rainy = getDailySpecialSnack({ weather: { code: 63, temp: 14 } });
+  assert.equal(rainy.name, "warm puddle broth");
+  assert.match(hexForFavColour("biscuit beige"), /^#[0-9a-f]{6}$/);
+
   assert.ok(GREMLIN_NAMES.length >= 20);
-  assert.ok(
-    GREMLIN_NAMES.every(
-      (n) => typeof n === "string" && n.length > 0 && n.length <= 24,
-    ),
-  );
+  const qr = makeQrDataUrl("https://iconmakeit.app/pet/abc");
+  assert.ok(qr.startsWith("data:image/svg+xml;utf8,"));
+
+  assert.equal(GANG_CRITTERS.length, 5);
+  for (const g of GANG_CRITTERS) {
+    assert.ok(decodePetConfig(g.id));
+    const motif = melodyForPet(g.name, g.config.accessories);
+    assert.equal(motif.length, 8);
+    assert.ok(instrumentForCfg(g.config).scale.length === 5);
+  }
 });

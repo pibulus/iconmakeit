@@ -162,10 +162,10 @@ export function saveGardenPet(id, name = "") {
     const existing = loadCustomGardenPets()
       .filter((p) => p.id !== id)
       .map((p) => ({ id: p.id, name: p.name }));
-    const next = [{ id, name: String(name || "").slice(0, 24) }, ...existing].slice(
-      0,
-      MAX_CUSTOM_PETS,
-    );
+    const next = [
+      { id, name: String(name || "").slice(0, 24) },
+      ...existing,
+    ].slice(0, MAX_CUSTOM_PETS);
     localStorage.setItem(GARDEN_KEY, JSON.stringify(next));
   } catch {
     /* ignore */

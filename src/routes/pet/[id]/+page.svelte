@@ -18,10 +18,7 @@
   import { imageColour } from "$lib/imageColour.js";
   import { decodePetConfig } from "$lib/petCodec.js";
   import { petTransparentSvg } from "$lib/petMiniSvg.js";
-  import {
-    GANG_CRITTERS,
-    saveGardenPet,
-  } from "$lib/soul/gardenRoster.js";
+  import { GANG_CRITTERS, saveGardenPet } from "$lib/soul/gardenRoster.js";
   import {
     KALIMBA_LABELS,
     instrumentForCfg,
@@ -116,7 +113,10 @@
     f.style.setProperty("--dx", `${Math.round((Math.random() - 0.5) * 36)}px`);
     f.style.setProperty("--dy", "-28px");
     f.style.setProperty("--life", "1300ms");
-    f.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 16)}deg`);
+    f.style.setProperty(
+      "--rot",
+      `${Math.round((Math.random() - 0.5) * 16)}deg`,
+    );
     stageFlayerEl.appendChild(f);
     setTimeout(() => f.remove(), 1350);
   }
@@ -283,7 +283,12 @@
     content="A tiny pocket glitch pet — poke, stretch, feed snacks, and install on your home screen."
   />
   <link rel="manifest" href={`/pet/${data.id}/manifest.webmanifest`} />
-  <link rel="icon" href={`/pet/${data.id}/icon-192.png`} sizes="192x192" type="image/png" />
+  <link
+    rel="icon"
+    href={`/pet/${data.id}/icon-192.png`}
+    sizes="192x192"
+    type="image/png"
+  />
   <link rel="apple-touch-icon" href={`/pet/${data.id}/icon-180.png`} />
   <meta name="apple-mobile-web-app-title" content={cfg.name || "little guy"} />
   <meta name="theme-color" content={petThemeHex} />
@@ -865,10 +870,10 @@
 
   .visitor-wrap {
     position: absolute;
-    right: 12px;
-    bottom: 14px;
-    width: 34%;
-    max-width: 126px;
+    right: 10px;
+    bottom: 10px;
+    width: 28%;
+    max-width: 108px;
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -29,7 +29,9 @@
     class:r-on={$radioState.playing}
     on:click={() => toggleRadio(onBeat)}
     aria-pressed={$radioState.playing}
-    aria-label={$radioState.playing ? "Pause pocket radio" : "Play pocket radio"}
+    aria-label={$radioState.playing
+      ? "Pause pocket radio"
+      : "Play pocket radio"}
   >
     <span aria-hidden="true">{$radioState.playing ? "⏸" : "📻"}</span>
     <span>{$radioState.playing ? "On air" : "Radio"}</span>

@@ -9,10 +9,7 @@
   import { SNACKS, getDailySpecialSnack } from "$lib/soul/snacks.js";
   import { readWorld } from "$lib/soul/worldSense.js";
   import { parseSay } from "$lib/soul/voice.js";
-  import {
-    instrumentForCfg,
-    createChoirLoop,
-  } from "$lib/soul/musicBox.js";
+  import { instrumentForCfg, createChoirLoop } from "$lib/soul/musicBox.js";
   import { stopRadio, radioState } from "$lib/soul/pocketRadio.js";
   import PocketRadio from "$lib/soul/PocketRadio.svelte";
   import {
@@ -24,10 +21,7 @@
   } from "$lib/soundService.js";
 
   const GARDEN_FALLBACKS = {
-    beanie: [
-      "meadow breeze hits kinda nice...",
-      "eh, grass is comfy today.",
-    ],
+    beanie: ["meadow breeze hits kinda nice...", "eh, grass is comfy today."],
     crown: [
       "as sovereign of this lawn, i decree snacks.",
       "royal picnic check!!",
@@ -91,8 +85,20 @@
     const pick = critters[(Math.random() * critters.length) | 0];
     if (!pick) return;
     const prev = positions[pick.id] || { x: 50, y: 58, flip: 1 };
-    const nx = Math.max(12, Math.min(88, prev.x + (Math.random() - 0.5) * 26));
-    const ny = Math.max(40, Math.min(78, prev.y + (Math.random() - 0.5) * 18));
+    let nx = Math.max(12, Math.min(88, prev.x + (Math.random() - 0.5) * 26));
+    let ny = Math.max(46, Math.min(82, prev.y + (Math.random() - 0.5) * 18));
+    // Gentle personal-space push away from neighbours
+    for (const other of critters) {
+      if (other.id === pick.id) continue;
+      const op = positions[other.id];
+      if (!op) continue;
+      const dx = nx - op.x;
+      const dy = ny - op.y;
+      if (Math.hypot(dx, dy) < 16) {
+        nx = Math.max(12, Math.min(88, nx + (dx >= 0 ? 12 : -12)));
+        ny = Math.max(46, Math.min(82, ny + (dy >= 0 ? 8 : -8)));
+      }
+    }
     positions = {
       ...positions,
       [pick.id]: {
@@ -176,7 +182,12 @@
     selectedId = pet.id;
     playBoop(Math.random() < 0.5 ? "left" : "right", "gleeful");
     const inst = instrumentForCfg(pet.config);
-    playNote(inst.scale[(Math.random() * inst.scale.length) | 0], inst.voice, 0.16, 0.02);
+    playNote(
+      inst.scale[(Math.random() * inst.scale.length) | 0],
+      inst.voice,
+      0.16,
+      0.02,
+    );
     popNote(pet.id, "♥");
     askCritterSpeak(
       pet,
@@ -306,18 +317,19 @@
     {#if droppedSnack}
       <div
         class="snack-puck"
-        style="left:{droppedSnack.x}%;top:{droppedSnack.y}%;background:{droppedSnack.snack.hex}"
+        style="left:{droppedSnack.x}%;top:{droppedSnack.y}%;background:{droppedSnack
+          .snack.hex}"
         aria-hidden="true"
       ></div>
     {/if}
 
     {#if activeSpeech}
-      {@const speakerPos = positions[activeSpeech.petId] || { x: 50, y: 55 }}
+      {@const speakerPos = positions[activeSpeech.petId] || { x: 50, y: 58 }}
       <div
         class="garden-bubble"
         role="status"
         aria-live="polite"
-        style="left:clamp(22%, {speakerPos.x}%, 78%);top:max(12px, calc({speakerPos.y}% - 84px))"
+        style="left:clamp(22%, {speakerPos.x}%, 78%);top:max(56px, calc({speakerPos.y}% - 58px))"
       >
         {activeSpeech.text}
       </div>
@@ -532,7 +544,7 @@
 
   .garden-bubble {
     position: absolute;
-    transform: translateX(-50%);
+    transform: translate(-50%, -100%);
     z-index: 20;
     max-width: min(260px, 76%);
     padding: 7px 12px;
@@ -707,6 +719,17 @@
 
   .plinth-actions :global(.btn) {
     min-height: 44px;
+  }
+
+  @media (max-width: 520px) {
+    .critter-spot {
+      width: 64px;
+      min-height: 70px;
+    }
+    .critter-sprite {
+      width: 54px;
+      height: 54px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

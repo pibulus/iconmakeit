@@ -19,7 +19,11 @@ const SCALES = {
 
 export function instrumentForCfg(cfg) {
   const acc = cfg?.accessories || [];
-  if (acc.includes("beanie") || acc.includes("sombrero") || acc.includes("pipe")) {
+  if (
+    acc.includes("beanie") ||
+    acc.includes("sombrero") ||
+    acc.includes("pipe")
+  ) {
     return {
       name: "warm marimba",
       scale: SCALES.warm,
@@ -33,7 +37,11 @@ export function instrumentForCfg(cfg) {
       voice: "sparkle",
     };
   }
-  if (acc.includes("crown") || acc.includes("monocle") || acc.includes("top-hat")) {
+  if (
+    acc.includes("crown") ||
+    acc.includes("monocle") ||
+    acc.includes("top-hat")
+  ) {
     return {
       name: "toy harp",
       scale: SCALES.regal,
