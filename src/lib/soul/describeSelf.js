@@ -94,7 +94,8 @@ function describeColour(s) {
 
 // describe the body shape, leaning on the morph params for texture words
 function describeShape(s) {
-  const base = s.shape?.base || "round";
+  const base = s.shape?.base || (s.character === "ghost" ? "ghost" : "round");
+  if (base === "ghost") return "a floaty little ghost";
   const { roundness = 0.5, squish = 0.5, wonk = 0 } = s.shape || {};
   const baseWord =
     {

@@ -23,7 +23,10 @@ import { BASE_SHAPES } from "$lib/shapeEngine.js";
 //   t:theme, g:"#a,#b"|null, h:[behavior overrides as {key:val}] }
 
 export function encodePetConfig(state, name = "") {
-  const sh = state.shape || {};
+  const sh = state.shape || {
+    base: state.character === "ghost" ? "ghost" : "round",
+    kind: state.character === "ghost" ? "ghost" : "super",
+  };
   const cfg = {
     v: 1,
     n: String(name || "").slice(0, 24),
@@ -88,8 +91,11 @@ export function decodePetConfig(id) {
   if (!cfg || cfg.v !== 1) return null;
 
   const s = cfg.s || {};
-  const base = BASE_SHAPES[s.b] ? s.b : "round";
-  const def = BASE_SHAPES[base];
+  const isGhost = s.b === "ghost";
+  const base = isGhost ? "ghost" : BASE_SHAPES[s.b] ? s.b : "round";
+  const def = isGhost
+    ? { kind: "ghost", roundness: 0.5, squish: 0.5, wonk: 0, points: 5 }
+    : BASE_SHAPES[base];
   const shape = {
     base,
     kind: def.kind ?? "super",

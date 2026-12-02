@@ -208,3 +208,59 @@ export function shuffleState() {
   // dep — statSheet.js imports nothing.)
   rerollSoul();
 }
+
+/**
+ * Gremlinize — maximum harmless chaos: pushes wonkiness, wild eye proportions,
+ * stacks 2–3 accessories at a jaunty angle, and rolls a fresh soul.
+ */
+export function gremlinizeState() {
+  const base = pick(SHAPE_ORDER);
+  const def = BASE_SHAPES[base] ?? BASE_SHAPES.round;
+  const wideEyed = Math.random() < 0.5;
+  const shape = {
+    base,
+    kind: def.kind ?? "super",
+    roundness: +rng(0.05, 0.95).toFixed(2),
+    squish: +rng(0.24, 0.78).toFixed(2),
+    wonk: +rng(0.55, 0.96).toFixed(2),
+    points: 3 + rand(6),
+    eyes: wideEyed
+      ? {
+          size: +rng(0.75, 0.98).toFixed(2),
+          width: +rng(0.45, 0.85).toFixed(2),
+          slant: +rng(0.15, 0.85).toFixed(2),
+          spacing: +rng(0.68, 0.94).toFixed(2),
+        }
+      : {
+          size: +rng(0.22, 0.42).toFixed(2),
+          width: +rng(0.45, 0.9).toFixed(2),
+          slant: +rng(0.12, 0.88).toFixed(2),
+          spacing: +rng(0.22, 0.55).toFixed(2),
+        },
+  };
+
+  const themeNames = Object.keys(iconThemes);
+  const accNames = getAccessoryNames().filter((n) => n !== "none");
+  const count = 2 + rand(2); // 2 or 3 accessories
+  const accessories = [];
+  const pool = [...accNames];
+  for (let i = 0; i < count && pool.length; i++) {
+    accessories.push(pool.splice(rand(pool.length), 1)[0]);
+  }
+
+  patchState({
+    shape,
+    contractSvg: buildShapeContract(shape),
+    renderSvg: null,
+    source: null,
+    theme: pick(themeNames),
+    customGradient: null,
+    accessories,
+    accessoryScale: +rng(0.88, 1.3).toFixed(2),
+    accessoryX: Math.round(rng(-55, 55)),
+    accessoryY: Math.round(rng(-42, 32)),
+    accessoryRotate: Math.round(rng(-22, 22)),
+  });
+
+  rerollSoul();
+}

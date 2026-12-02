@@ -32,6 +32,7 @@ export const REGISTERS = [
   "interestFact",
   "horoscope",
   "askUser",
+  "hijack",
 ];
 
 // BASE weights — banter is the default baseline; the rest are spice.
@@ -47,6 +48,7 @@ const BASE = {
   interestFact: 11,
   horoscope: 0, // gated: only fires once it KNOWS the human's star sign
   askUser: 15, // it genuinely wants to get to know you — reaches out fairly often
+  hijack: 0, // unlocks when glitch/chaos/goofiness spikes
 };
 
 // max_tokens per register. Roomy enough to land a 2-beat thought without being
@@ -64,6 +66,7 @@ const TOKENS = {
   interestFact: 170,
   horoscope: 160,
   askUser: 120,
+  hijack: 160,
 };
 
 // The actual prompts — THESE ARE THE SOUL, calibrated for claude-sonnet-4.5.
@@ -110,6 +113,11 @@ const ADDENDA = {
     "using the moon or the weather from your here-and-now. like 'the stars say a __SIGN__ will " +
     "find a REALLY good snack today!!'. one or two tiny lines max, deliver it with total " +
     "conviction, no stage directions.",
+
+  hijack:
+    "\nspeak now: OBSESSION SPIRAL!! your brain got completely hijacked by __HIJACK__ right this second — " +
+    "connect your hat or colour or the weather to __HIJACK__ like it's urgent breaking goblin news!! " +
+    "manic, breathless, unhinged-cute, CAPS/exclamation marks welcome. one short line, no stage directions.",
 };
 
 // accessory → register nudges. Mirrors the personalities in traits.js so the
@@ -254,6 +262,12 @@ export function rollRegister(statSheet, accessories, mood, canAsk) {
     if (has(accessories, "wizard-hat", "monocle")) w.horoscope += 6;
   }
 
+  // 5b. TRAIT HIJACK — when glitch or peak leaning spikes, let an obsession hijack
+  const peakLeaning = Math.max(chaos, goofiness, curiosity);
+  if ((mood?.glitch ?? 0) >= 0.58 || peakLeaning >= 0.78) {
+    w.hijack = 14 + Math.max(0, chaos - 0.5) * 18;
+  }
+
   // 6. GATE askUser — drop entirely if we already know everything
   if (!canAsk) w.askUser = 0;
 
@@ -261,19 +275,24 @@ export function rollRegister(statSheet, accessories, mood, canAsk) {
   for (const r of REGISTERS) {
     if (r === "askUser" && !canAsk) continue;
     if (r === "horoscope" && !sign) continue;
+    if (r === "hijack" && w.hijack <= 0) continue;
     if (w[r] < 2) w[r] = 2;
   }
 
   const register = weightedPick(w);
 
-  // build the addendum (substituting interest / sign / the chosen question)
+  // build the addendum (substituting interest / sign / hijack / the chosen question)
   let systemAddendum = ADDENDA[register];
   if (register === "interestFact") {
-    // half the time the fact comes from TODAY'S fascination (fresh daily
-    // material), the rest from the standing soul's interest pool.
     const topic =
       Math.random() < 0.5 ? dailyFascination().item : pickInterest(statSheet);
     systemAddendum = systemAddendum.replaceAll("__INTEREST__", topic);
+  } else if (register === "hijack") {
+    const topic =
+      Math.random() < 0.5
+        ? dailyFascination().item
+        : statSheet?.interest || "shiny spoons";
+    systemAddendum = systemAddendum.replaceAll("__HIJACK__", topic);
   } else if (register === "horoscope") {
     systemAddendum = systemAddendum.replaceAll("__SIGN__", sign);
   } else if (register === "askUser") {

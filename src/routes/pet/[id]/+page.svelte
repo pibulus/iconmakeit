@@ -24,7 +24,15 @@
   import { play } from "$lib/soundService.js";
   import { imageColour } from "$lib/imageColour.js";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
-  import { alive, wake, sleep, pokeSoul, feedSoul, tellSoul, moodStore } from "$lib/soul/soul.js";
+  import {
+    alive,
+    wake,
+    sleep,
+    pokeSoul,
+    feedSoul,
+    tellSoul,
+    moodStore,
+  } from "$lib/soul/soul.js";
 
   export let data; // { config, id } from +page.js
 
@@ -32,7 +40,9 @@
   CHARACTERS[CUSTOM_KEY] = "";
 
   const cfg = data.config;
-  const contractSvg = buildShapeContract(cfg.shape);
+  const isGhost = cfg.shape.kind === "ghost";
+  const stageCharacter = isGhost ? "ghost" : CUSTOM_KEY;
+  const contractSvg = isGhost ? "" : buildShapeContract(cfg.shape);
   const contractInner = contractSvg
     .replace(/^[\s\S]*?<svg[^>]*>/, "")
     .replace(/<\/svg>\s*$/, "");
@@ -53,9 +63,14 @@
   // colour of what he ate.
   async function handleDrop(e) {
     e.preventDefault();
-    const imgs = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith("image/"));
+    const imgs = [...(e.dataTransfer?.files || [])].filter((f) =>
+      f.type.startsWith("image/"),
+    );
     for (const f of imgs) {
-      const taste = await imageColour(f).catch(() => ({ name: "colourful", hex: null }));
+      const taste = await imageColour(f).catch(() => ({
+        name: "colourful",
+        hex: null,
+      }));
       mascot?.pulse?.();
       feedSoul(taste.name, taste.hex);
     }
@@ -65,8 +80,9 @@
     // seed the shared iconState with this pet's body — the soul reads it for
     // self-description, traits, and colour identity.
     patchState({
-      shape: cfg.shape,
-      contractSvg,
+      shape: isGhost ? null : cfg.shape,
+      character: isGhost ? "ghost" : "ghost",
+      contractSvg: contractSvg || null,
       renderSvg: null,
       source: null,
       accessories: cfg.accessories,
@@ -84,17 +100,19 @@
     }
 
     await tick();
-    try {
-      const bb = defsEl?.querySelector("#mascot-background")?.getBBox();
-      if (bb?.width)
-        stageAnchors = autoAnchors({
-          minX: bb.x,
-          minY: bb.y,
-          maxX: bb.x + bb.width,
-          maxY: bb.y + bb.height,
-        });
-    } catch {
-      stageAnchors = null;
+    if (!isGhost) {
+      try {
+        const bb = defsEl?.querySelector("#mascot-background")?.getBBox();
+        if (bb?.width)
+          stageAnchors = autoAnchors({
+            minX: bb.x,
+            minY: bb.y,
+            maxX: bb.x + bb.width,
+            maxY: bb.y + bb.height,
+          });
+      } catch {
+        stageAnchors = null;
+      }
     }
 
     wake(); // he's a pet — he's ALWAYS alive here
@@ -118,13 +136,25 @@
 </svelte:head>
 
 <!-- inline contract defs — the Mascot's <use href="#mascot-*"> resolves here -->
-<svg bind:this={defsEl} width="0" height="0" style="position:absolute" aria-hidden="true"
-  >{@html contractInner}</svg
->
+{#if contractInner}
+  <svg
+    bind:this={defsEl}
+    width="0"
+    height="0"
+    style="position:absolute"
+    aria-hidden="true">{@html contractInner}</svg
+  >
+{/if}
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<main id="main-content" class="pet-page" tabindex="-1" on:dragover|preventDefault on:drop={handleDrop}>
+<main
+  id="main-content"
+  class="pet-page"
+  tabindex="-1"
+  on:dragover|preventDefault
+  on:drop={handleDrop}
+>
   {#if cfg.name}
     <h1 class="pet-name">{cfg.name}</h1>
   {/if}
@@ -134,7 +164,7 @@
       <div class="mascot-box">
         <Mascot
           bind:this={mascot}
-          character={CUSTOM_KEY}
+          character={stageCharacter}
           accessory={cfg.accessories}
           anchors={stageAnchors}
           accessoryScale={cfg.placement.accessoryScale}
@@ -163,7 +193,9 @@
         aria-label="Say something to your pet"
         autocomplete="off"
       />
-      <button type="button" class="btn btn-magic" on:click={sendTalk}>say</button>
+      <button type="button" class="btn btn-magic" on:click={sendTalk}
+        >say</button
+      >
     </div>
     <p class="hint">
       poke · talk · drop an image to feed
@@ -172,7 +204,9 @@
   {/if}
 
   <footer class="credit">
-    <a href="/">hatch your own at iconmakeit.app <span aria-hidden="true">🐣</span></a>
+    <a href="/"
+      >hatch your own at iconmakeit.app <span aria-hidden="true">🐣</span></a
+    >
   </footer>
 </main>
 
@@ -187,8 +221,16 @@
     padding: var(--sp-5);
     box-sizing: border-box;
     background:
-      radial-gradient(900px 500px at 20% 0%, var(--color-pink-soft), transparent 60%),
-      radial-gradient(700px 400px at 100% 100%, var(--color-purple-soft), transparent 60%),
+      radial-gradient(
+        900px 500px at 20% 0%,
+        var(--color-pink-soft),
+        transparent 60%
+      ),
+      radial-gradient(
+        700px 400px at 100% 100%,
+        var(--color-purple-soft),
+        transparent 60%
+      ),
       var(--ds-bg);
   }
 
@@ -267,7 +309,10 @@
     }
     100% {
       opacity: 0;
-      transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -22px)))
+      transform: translate(
+          calc(-50% + var(--dx, 0px)),
+          calc(-50% + var(--dy, -22px))
+        )
         rotate(var(--rot, 0deg)) scale(0.92);
     }
   }

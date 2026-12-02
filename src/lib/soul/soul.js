@@ -51,6 +51,12 @@ import {
 import { setSoulScope } from "./storageScope.js";
 import { iconState, patchState } from "$lib/iconState.js";
 import { setTheme as setEngineTheme } from "$lib/components/mascot/index.js";
+import {
+  speakChirp,
+  playSnack,
+  playTaffySnap,
+  playMutate,
+} from "$lib/soundService.js";
 
 // —— public stores the UI subscribes to ——
 export const alive = writable(false); // is the guy awake?
@@ -165,6 +171,10 @@ function startFx() {
     getPetEl: () => document.querySelector(".mascot-box"),
     getMood: () => get(moodStore),
     colour,
+    onSnap: (mag) => {
+      playTaffySnap(mag);
+      stretchSoul(mag);
+    },
   });
 }
 
@@ -278,6 +288,7 @@ async function say(kind, payload) {
       );
       bubbleClearAt = Date.now() + durationMs;
       speechStore.set({ text: line, id: ++speechSeq, durationMs, kind });
+      speakChirp(line, mood.name);
       if (Math.random() < 0.55) fx?.burst(1);
     }
   } finally {
@@ -348,6 +359,7 @@ export function feedSnack(snack) {
   noteEvent(`fed you ${label}`);
   recordMoment(`your human fed you ${label}`);
   if (snack.hex) colour?.impulse(snack.hex, 0.85, 1.15);
+  playSnack();
   fx?.poke(0.85);
   fx?.burst(2);
   say("snack", `${label} (${colourName})`);
@@ -363,6 +375,7 @@ export function zapChaos() {
   const topic = Math.random() < 0.5 ? fasc.item : sheet.interest;
   noteEvent(`zapped you with chaotic goblin thoughts about ${topic}`);
   colour?.impulse(["#c6ff2e", "#ff2ec6"], 0.78, 0.75);
+  playMutate();
   fx?.poke(1.1);
   fx?.burst(3);
   say("hijack", topic);

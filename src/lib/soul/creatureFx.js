@@ -34,29 +34,126 @@ export function createCreatureFx({
   getFlayerEl,
   getPetEl,
   getMood,
-  colour, // optional colour engine — its .frame(now) is driven by this RAF (60fps)
+  colour, // optional colour engine — its .frame(now) is driven by this RAF
+  onSnap, // optional callback(magnitude) when user releases a taffy drag
 }) {
   const mood = () => getMood() || { name: "content", energy: 0.4, glitch: 0 };
   const bounceEl = () => getBounceEl?.() || null;
   const flayerEl = () => getFlayerEl?.() || null;
   const petEl = () => getPetEl?.() || null;
 
-  // —— spring bounce state (glitchpet's py/vy) ——
+  // —— spring bounce + 2D taffy stretch state ——
   let py = 0; // vertical offset (px, 0 = rest, negative = up)
-  let vy = 0; // velocity
+  let vy = 0; // vertical bounce velocity
+  let tx = 0; // horizontal taffy offset (px)
+  let ty = 0; // vertical taffy offset (px)
+  let vtx = 0; // taffy velocity X
+  let vty = 0; // taffy velocity Y
+  let dragging = false;
   let raf = null;
   let running = true;
 
   // each poke adds upward velocity; rapid pokes STACK → he climbs higher.
   function poke(strength = 1) {
-    vy = Math.min(vy, -9 * strength); // jump up (stacks on existing upward vy)
-    // a tiny squash kick on the way is read from |vy| in the tick
+    vy = Math.min(vy, -9 * strength);
+    wasSettled = false;
   }
 
-  // 30fps is plenty for an ambient shimmer + a settling spring, and halves
-  // the per-frame style work (quarters it on 120Hz ProMotion). colour.frame()
-  // is dt-based so the hue-flow speed is unchanged; the spring runs two
-  // substeps per tick so its 60fps-tuned constants keep the same feel.
+  // —— drag-to-stretch taffy physics ——
+  let attachedEl = null;
+  let activePointerId = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragMoved = false;
+  let swallowNextClick = false;
+  let swallowResetTimer = null;
+
+  function clearDragListeners() {
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerUp);
+  }
+
+  function onPointerDown(e) {
+    if (!running || e.button > 0) return;
+    activePointerId = e.pointerId;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragMoved = false;
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+  }
+
+  function onPointerMove(e) {
+    if (!running || e.pointerId !== activePointerId) return;
+    const rawDx = e.clientX - dragStartX;
+    const rawDy = e.clientY - dragStartY;
+    const dist = Math.hypot(rawDx, rawDy);
+    if (!dragMoved && dist > 10) {
+      dragMoved = true;
+      dragging = true;
+      wasSettled = false;
+      if (attachedEl) attachedEl.style.cursor = "grabbing";
+    }
+    if (dragMoved) {
+      // rubber-band saturation — resists smoothly as you pull further
+      tx = Math.tanh(rawDx / 90) * 36;
+      ty = Math.tanh(rawDy / 90) * 36;
+      vtx = 0;
+      vty = 0;
+    }
+  }
+
+  function onPointerUp(e) {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null;
+    clearDragListeners();
+    if (attachedEl) attachedEl.style.cursor = "";
+    if (!dragMoved) return;
+    dragging = false;
+    wasSettled = false;
+    swallowNextClick = true;
+    clearTimeout(swallowResetTimer);
+    swallowResetTimer = setTimeout(() => {
+      swallowNextClick = false;
+    }, 300);
+
+    const mag = Math.min(1.5, Math.max(0.25, Math.hypot(tx, ty) / 24));
+    // underdamped release velocity opposite pull direction for snappy boing
+    vtx = -tx * 0.25;
+    vty = -ty * 0.25;
+    if (reduce) {
+      tx *= 0.25;
+      ty *= 0.25;
+      vtx = 0;
+      vty = 0;
+    }
+    onSnap?.(mag);
+  }
+
+  function onCaptureClick(e) {
+    if (!swallowNextClick) return;
+    swallowNextClick = false;
+    clearTimeout(swallowResetTimer);
+    e.stopPropagation();
+    e.preventDefault();
+  }
+
+  function ensureDragAttached() {
+    const el = petEl();
+    if (!el || el === attachedEl) return;
+    if (attachedEl) {
+      attachedEl.removeEventListener("pointerdown", onPointerDown);
+      attachedEl.removeEventListener("click", onCaptureClick, true);
+    }
+    attachedEl = el;
+    el.style.touchAction = "none";
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("click", onCaptureClick, true);
+  }
+
+  // 30fps is plenty for an ambient shimmer + a settling spring
   const FRAME_MS = 1000 / 30;
   let lastFrame = 0;
   let wasSettled = false;
@@ -68,42 +165,60 @@ export function createCreatureFx({
     if (t - lastFrame < FRAME_MS - 1) return;
     lastFrame = t;
 
-    // drive the colour engine's eased blend + hue-flow (the only recurring
-    // customGradient write; null-safe; dies with this loop on sleep)
+    ensureDragAttached();
     colour?.frame(t);
 
-    // gravity + floor bounce (springy, loses energy each bounce) — two
-    // substeps per rendered tick
+    // gravity + floor bounce + taffy release spring (two substeps per 30fps tick)
     for (let i = 0; i < 2; i++) {
       vy += 0.9;
       py += vy;
       if (py > 0) {
         py = 0;
-        vy *= -0.55; // bounce back up at 55% — a couple of settling hops
+        vy *= -0.55;
         if (Math.abs(vy) < 0.6) vy = 0;
+      }
+
+      if (!dragging) {
+        vtx = (vtx - tx * 0.24) * 0.78;
+        vty = (vty - ty * 0.24) * 0.78;
+        tx += vtx;
+        ty += vty;
+        if (Math.abs(tx) < 0.08 && Math.abs(vtx) < 0.08) {
+          tx = 0;
+          vtx = 0;
+        }
+        if (Math.abs(ty) < 0.08 && Math.abs(vty) < 0.08) {
+          ty = 0;
+          vty = 0;
+        }
       }
     }
 
-    // At rest, don't rewrite the same transform every tick — one final write
-    // when the spring settles, then nothing until the next poke.
-    const settled = py === 0 && vy === 0;
+    const settled =
+      py === 0 &&
+      vy === 0 &&
+      !dragging &&
+      tx === 0 &&
+      ty === 0 &&
+      vtx === 0 &&
+      vty === 0;
     if (settled && wasSettled) return;
     wasSettled = settled;
 
-    // squash/stretch from velocity: moving fast = taller + thinner
-    const stretch = Math.max(-0.12, Math.min(0.16, -vy * 0.018));
-    const sy = 1 + stretch;
+    // squash/stretch from bounce velocity + taffy displacement
+    const bounceStretch = Math.max(-0.12, Math.min(0.16, -vy * 0.018));
+    const pullMag = Math.min(0.24, Math.hypot(tx, ty) / 140);
+    const taffyDelta = Math.abs(ty) >= Math.abs(tx) ? pullMag : -pullMag * 0.55;
+    const sy = Math.max(0.76, Math.min(1.3, 1 + bounceStretch + taffyDelta));
     const sx = 1 / sy;
+    const rot = Math.max(-14, Math.min(14, tx * 0.35));
+
     const el = bounceEl();
     if (el) {
-      // NOTE: CSS transform's scale() needs a COMMA between x and y. (glitchpet
-      // wrote this to an SVG transform ATTRIBUTE where space-separated is valid;
-      // here it's a CSS style property, so the comma is mandatory or the whole
-      // declaration is silently rejected.)
-      el.style.transform = `translateY(${py.toFixed(2)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+      el.style.transform = `translate3d(${tx.toFixed(2)}px, ${(py + ty).toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
     }
   }
-  raf = requestAnimationFrame(tick); // start unconditionally; reads el live
+  raf = requestAnimationFrame(tick);
 
   // —— floaters: a kaomoji / glitch fragment around the cheeks/sides (never crossing top speech bubble) ——
   const MAX_FLOATERS = 6;
@@ -208,6 +323,15 @@ export function createCreatureFx({
     if (raf) cancelAnimationFrame(raf);
     stopAmbient();
     stopThinking();
+    clearDragListeners();
+    clearTimeout(swallowResetTimer);
+    if (attachedEl) {
+      attachedEl.removeEventListener("pointerdown", onPointerDown);
+      attachedEl.removeEventListener("click", onCaptureClick, true);
+      attachedEl.style.cursor = "";
+      attachedEl.style.touchAction = "";
+      attachedEl = null;
+    }
     const el = bounceEl();
     if (el) el.style.transform = "";
   }
