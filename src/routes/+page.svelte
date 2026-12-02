@@ -559,8 +559,11 @@
      centred without absolute positioning. */
   .bounce-wrap {
     position: relative;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 18px;
+    box-sizing: border-box;
     width: 100%;
     height: 100%;
     transform-origin: center bottom;
@@ -573,9 +576,8 @@
 
   .mascot-box {
     position: relative;
-    width: 72%;
-    height: 72%;
-    margin-top: 28px;
+    width: 64%;
+    height: 64%;
   }
 
   /* ── Floater layer — words/kaomoji/glitch drift in a ring around the body.
@@ -764,12 +766,14 @@
       gap: var(--sp-3); /* 12px */
     }
     .stage {
-      width: min(290px, 80vw);
+      width: min(300px, 82vw);
+    }
+    .bounce-wrap {
+      padding-bottom: 14px;
     }
     .mascot-box {
-      width: 68%;
-      height: 68%;
-      margin-top: 26px;
+      width: 62%;
+      height: 62%;
     }
     .panel-col {
       flex: 1 1 auto;

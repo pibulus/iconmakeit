@@ -94,10 +94,10 @@
   .bubble {
     position: absolute;
     left: 50%;
-    top: 10px;
+    top: 8px;
     transform: translateX(-50%);
-    max-width: min(86%, 320px);
-    padding: 7px 14px;
+    max-width: min(88%, 320px);
+    padding: 6px 13px;
     background: var(--color-cream);
     color: var(--color-ink);
     border: var(--border-chip) solid var(--color-ink);
@@ -215,10 +215,10 @@
 
   @media (max-width: 820px) {
     .bubble {
-      top: 8px;
+      top: 6px;
       max-width: 90%;
-      padding: 6px 12px;
-      font-size: 0.82rem;
+      padding: 5px 11px;
+      font-size: 0.78rem;
     }
   }
 

@@ -137,11 +137,16 @@ body {
   font-weight: 800;
   text-decoration: none;
   box-shadow: 0 4px 0 0 var(--color-ink);
-  transition: top var(--t-fast);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    top var(--t-fast),
+    opacity var(--t-fast);
 }
-.skip-link:focus-visible,
-.skip-link:focus {
+.skip-link:focus-visible {
   top: var(--sp-3);
+  opacity: 1;
+  pointer-events: auto;
   outline: 3px solid var(--color-purple);
   outline-offset: 2px;
 }

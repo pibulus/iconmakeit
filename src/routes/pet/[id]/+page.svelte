@@ -172,7 +172,10 @@
           type="button"
           class="btn btn-ghost btn-sm mood-chip"
           class:active={showBrain}
-          on:click={() => (showBrain = !showBrain)}
+          on:click={() => {
+            showBrain = !showBrain;
+            if (showBrain) showSnacks = false;
+          }}
           aria-pressed={showBrain}
           title="Peek inside their head"
         >
@@ -239,7 +242,10 @@
           type="button"
           class="btn btn-sm"
           class:pill-active={showSnacks}
-          on:click={() => (showSnacks = !showSnacks)}
+          on:click={() => {
+            showSnacks = !showSnacks;
+            if (showSnacks) showBrain = false;
+          }}
           aria-pressed={showSnacks}
         >
           Feed snack
@@ -251,7 +257,10 @@
           type="button"
           class="btn btn-sm"
           class:pill-active={showBrain}
-          on:click={() => (showBrain = !showBrain)}
+          on:click={() => {
+            showBrain = !showBrain;
+            if (showBrain) showSnacks = false;
+          }}
           aria-pressed={showBrain}
         >
           Brain
@@ -395,8 +404,11 @@
 
   .bounce-wrap {
     position: relative;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 18px;
+    box-sizing: border-box;
     width: 100%;
     height: 100%;
     transform-origin: center bottom;
@@ -410,9 +422,8 @@
 
   .mascot-box {
     position: relative;
-    width: 72%;
-    height: 72%;
-    margin-top: 26px;
+    width: 64%;
+    height: 64%;
   }
 
   .flayer {
@@ -607,10 +618,12 @@
     .stage {
       width: min(300px, 84vw);
     }
+    .bounce-wrap {
+      padding-bottom: 14px;
+    }
     .mascot-box {
-      width: 68%;
-      height: 68%;
-      margin-top: 24px;
+      width: 62%;
+      height: 62%;
     }
   }
 </style>

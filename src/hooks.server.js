@@ -1,6 +1,7 @@
+import { dev } from "$app/environment";
 import { isBlockedBot, isProbePath } from "$lib/server/perimeter.js";
 
-const CSP = [
+const CSP_DIRECTIVES = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://hits.madebypablo.app",
   "style-src 'self' 'unsafe-inline'",
@@ -14,15 +15,25 @@ const CSP = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-  "upgrade-insecure-requests",
-].join("; ");
+];
+const CSP = (
+  dev ? CSP_DIRECTIVES : [...CSP_DIRECTIVES, "upgrade-insecure-requests"]
+).join("; ");
 
 function applyHeaders(headers, pathname) {
-  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  if (!dev) {
+    headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
+    );
+  }
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  );
   headers.set("Content-Security-Policy", CSP);
   if (
     pathname.startsWith("/api/") ||
@@ -48,7 +59,11 @@ export async function handle({ event, resolve }) {
     });
   }
 
-  if (pathname !== "/robots.txt" && pathname !== "/sitemap.xml" && !pathname.startsWith("/.well-known/")) {
+  if (
+    pathname !== "/robots.txt" &&
+    pathname !== "/sitemap.xml" &&
+    !pathname.startsWith("/.well-known/")
+  ) {
     const ua = event.request.headers.get("user-agent") || "";
     if (isBlockedBot(ua)) {
       return new Response("Forbidden", {
@@ -56,7 +71,7 @@ export async function handle({ event, resolve }) {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "private, no-store",
-          "Vary": "User-Agent",
+          Vary: "User-Agent",
           "X-Robots-Tag": "noindex, nofollow",
         },
       });
