@@ -3,10 +3,11 @@
 // generative Garden Music Box loop.
 // ===================================================================
 
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import { browser } from "$app/environment";
 import { createChoirLoop } from "./musicBox.js";
 import { GANG_CRITTERS } from "./gardenRoster.js";
+import { soundEnabled } from "$lib/soundService.js";
 
 export const RADIO_CHANNELS = [
   {
@@ -44,12 +45,21 @@ export const radioState = writable({
   playing: false,
   channelId: "musicbox",
   nowPlaying: "0kb pentatonic chime",
-  error: "",
 });
 
 let audioEl = null;
 let musicLoop = null;
 let metaTimer = null;
+let playRequestId = 0;
+let muteSubscribed = false;
+
+function ensureMuteSync() {
+  if (!browser || muteSubscribed) return;
+  muteSubscribed = true;
+  soundEnabled.subscribe((on) => {
+    if (audioEl) audioEl.muted = !on;
+  });
+}
 
 function channelById(id) {
   return RADIO_CHANNELS.find((c) => c.id === id) || RADIO_CHANNELS[0];
@@ -74,7 +84,8 @@ function stopEngines() {
   }
 }
 
-async function fetchNowPlaying(ch) {
+async function fetchNowPlaying(ch, reqId) {
+  if (reqId !== playRequestId) return;
   if (!ch.nowPlayingUrl) {
     radioState.update((s) => ({ ...s, nowPlaying: ch.tagline }));
     return;
@@ -83,8 +94,10 @@ async function fetchNowPlaying(ch) {
     const res = await fetch(ch.nowPlayingUrl, {
       signal: AbortSignal.timeout(4000),
     });
+    if (reqId !== playRequestId) return;
     if (!res.ok) return;
     const data = await res.json();
+    if (reqId !== playRequestId) return;
     const song =
       data?.now_playing?.song?.text ||
       (data?.now_playing?.song?.title
@@ -96,6 +109,7 @@ async function fetchNowPlaying(ch) {
       );
     }
   } catch {
+    if (reqId !== playRequestId) return;
     radioState.update((s) =>
       s.channelId === ch.id ? { ...s, nowPlaying: ch.tagline } : s,
     );
@@ -104,8 +118,10 @@ async function fetchNowPlaying(ch) {
 
 export function startRadio(channelId, onBeat) {
   if (!browser) return;
+  const reqId = ++playRequestId;
   const ch = channelById(channelId);
   stopEngines();
+  ensureMuteSync();
 
   if (!ch.stream) {
     musicLoop = createChoirLoop(GANG_CRITTERS, (petId, sym) =>
@@ -115,22 +131,24 @@ export function startRadio(channelId, onBeat) {
       playing: true,
       channelId: ch.id,
       nowPlaying: ch.tagline,
-      error: "",
     });
     return;
   }
 
   if (!audioEl) {
     audioEl = new Audio();
-    audioEl.volume = 0.55;
   }
+  audioEl.volume = 0.55;
+  audioEl.muted = !get(soundEnabled);
   audioEl.src = ch.stream;
   audioEl
     .play()
     .then(() => {
-      radioState.update((s) => ({ ...s, playing: true, error: "" }));
+      if (reqId !== playRequestId) return;
+      radioState.update((s) => ({ ...s, playing: true }));
     })
     .catch(() => {
+      if (reqId !== playRequestId) return;
       // Fall back quietly to Music Box if live stream blocked / offline
       stopEngines();
       musicLoop = createChoirLoop(GANG_CRITTERS, (petId, sym) =>
@@ -140,7 +158,6 @@ export function startRadio(channelId, onBeat) {
         playing: true,
         channelId: "musicbox",
         nowPlaying: "offline chime fallback",
-        error: "",
       });
     });
 
@@ -148,17 +165,17 @@ export function startRadio(channelId, onBeat) {
     playing: true,
     channelId: ch.id,
     nowPlaying: ch.tagline,
-    error: "",
   });
-  fetchNowPlaying(ch);
+  fetchNowPlaying(ch, reqId);
   if (ch.nowPlayingUrl) {
-    metaTimer = setInterval(() => fetchNowPlaying(ch), 30000);
+    metaTimer = setInterval(() => fetchNowPlaying(ch, reqId), 30000);
   }
 }
 
 export function stopRadio() {
+  ++playRequestId;
   stopEngines();
-  radioState.update((s) => ({ ...s, playing: false, error: "" }));
+  radioState.update((s) => ({ ...s, playing: false }));
 }
 
 export function toggleRadio(onBeat) {

@@ -84,7 +84,7 @@ function isTruncatedThinkOnly(text) {
   return /^\s*THINK\s*:/i.test(text) && !/SAY\s*:/i.test(text);
 }
 
-function normalizeText(raw) {
+export function _normalizeText(raw) {
   let cleaned = stripThinkingTags(raw).trim();
   if (!cleaned) return null;
 
@@ -97,13 +97,20 @@ function normalizeText(raw) {
 
   cleaned = cleaned
     .replace(/^\s*THINK\s*:.*?SAY\s*:/is, "")
+    .replace(/(?:\n|\s)\s*THINK\s*:[\s\S]*$/i, "")
     .replace(/^["']|["']$/g, "")
     .trim();
   if (!cleaned || isTruncatedThinkOnly(cleaned)) return null;
   return cleaned;
 }
 
-async function tryGroq(groqKey, messages, maxTokens, temperature) {
+async function tryGroq(
+  groqKey,
+  messages,
+  maxTokens,
+  temperature,
+  deadline = Date.now() + 12000,
+) {
   if (!groqKey) return null;
   const candidates = [
     process.env.ICONMAKEIT_GROQ_MODEL?.trim(),
@@ -114,6 +121,8 @@ async function tryGroq(groqKey, messages, maxTokens, temperature) {
   ].filter((v, i, arr) => v && arr.indexOf(v) === i);
 
   for (const model of candidates) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1200) break;
     try {
       const payload = {
         model,
@@ -134,11 +143,11 @@ async function tryGroq(groqKey, messages, maxTokens, temperature) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(Math.min(6000, remaining)),
       });
       if (!res.ok) continue;
       const data = await res.json();
-      const text = normalizeText(data?.choices?.[0]?.message?.content);
+      const text = _normalizeText(data?.choices?.[0]?.message?.content);
       if (text) return { text, provider: "groq" };
     } catch {
       /* try next Groq model */
@@ -176,7 +185,13 @@ function buildGoogleContents(messages) {
   return turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] }));
 }
 
-async function tryGoogle(geminiKey, messages, maxTokens, temperature) {
+async function tryGoogle(
+  geminiKey,
+  messages,
+  maxTokens,
+  temperature,
+  deadline = Date.now() + 12000,
+) {
   if (!geminiKey) return null;
   const contents = buildGoogleContents(messages);
   const models = [
@@ -191,6 +206,8 @@ async function tryGoogle(geminiKey, messages, maxTokens, temperature) {
   ];
 
   for (const { id, extra } of models) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1200) break;
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${id}:generateContent`,
@@ -208,7 +225,7 @@ async function tryGoogle(geminiKey, messages, maxTokens, temperature) {
               ...extra,
             },
           }),
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(Math.min(8000, remaining)),
         },
       );
       if (!res.ok) continue;
@@ -218,7 +235,7 @@ async function tryGoogle(geminiKey, messages, maxTokens, temperature) {
         .filter((p) => !p.thought && typeof p.text === "string")
         .map((p) => p.text)
         .join("\n");
-      const text = normalizeText(joined);
+      const text = _normalizeText(joined);
       if (text) return { text, provider: "gemma" };
     } catch {
       /* try next Google model */
@@ -233,8 +250,11 @@ async function tryOpenRouter(
   model,
   maxTokens,
   temperature,
+  deadline = Date.now() + 12000,
 ) {
   if (!openrouterKey) return null;
+  const remaining = deadline - Date.now();
+  if (remaining < 1200) return null;
   try {
     const res = await fetch(OPENROUTER_ENDPOINT, {
       method: "POST",
@@ -250,11 +270,11 @@ async function tryOpenRouter(
         temperature,
         messages,
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(Math.min(8000, remaining)),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const text = normalizeText(data?.choices?.[0]?.message?.content);
+    const text = _normalizeText(data?.choices?.[0]?.message?.content);
     if (text) return { text, provider: "openrouter" };
   } catch {
     /* fall through */
@@ -365,6 +385,7 @@ export async function POST(event) {
     ? Math.min(1.5, Math.max(0, rawTemp))
     : 1.0;
 
+  const deadline = Date.now() + 12000;
   let hit = null;
   if (explicitOpenRouter && openrouterKey) {
     hit = await tryOpenRouter(
@@ -373,14 +394,21 @@ export async function POST(event) {
       openRouterModel,
       maxTokens,
       temperature,
+      deadline,
     );
   }
 
   if (!hit) {
-    hit = await tryGroq(groqKey, messages, maxTokens, temperature);
+    hit = await tryGroq(groqKey, messages, maxTokens, temperature, deadline);
   }
   if (!hit) {
-    hit = await tryGoogle(geminiKey, messages, maxTokens, temperature);
+    hit = await tryGoogle(
+      geminiKey,
+      messages,
+      maxTokens,
+      temperature,
+      deadline,
+    );
   }
   if (!hit && openrouterKey) {
     hit = await tryOpenRouter(
@@ -389,6 +417,7 @@ export async function POST(event) {
       openRouterModel,
       maxTokens,
       temperature,
+      deadline,
     );
   }
 

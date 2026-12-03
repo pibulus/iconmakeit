@@ -14,8 +14,6 @@
 //   fx.float(text,kind) — spawn one floater ('emote' | 'speech' | 'glitch')
 //   fx.burst(n)         — pop n mood emotes
 //   fx.startAmbient()   — begin ambient kawaii chatter (returns stop fn)
-//   fx.startThinking()  — float drifting dots while the brain is working
-//   fx.stopThinking()
 //   fx.destroy()        — stop the RAF loop + timers
 //
 // NOTE: the element refs are passed as GETTERS, not values. Svelte resolves a
@@ -356,15 +354,10 @@ export function createCreatureFx({
     ambientTimer = null;
   }
 
-  // —— thinking floaters disabled — thinking now lives inside SoulBubble ——
-  function startThinking() {}
-  function stopThinking() {}
-
   function destroy() {
     running = false;
     if (raf) cancelAnimationFrame(raf);
     stopAmbient();
-    stopThinking();
     clearDragListeners();
     clearTimeout(swallowResetTimer);
     if (attachedEl) {
@@ -384,8 +377,6 @@ export function createCreatureFx({
     burst,
     startAmbient,
     stopAmbient,
-    startThinking,
-    stopThinking,
     destroy,
   };
 }

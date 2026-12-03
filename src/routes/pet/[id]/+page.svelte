@@ -29,7 +29,7 @@
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
   import BrainDrawer from "$lib/soul/BrainDrawer.svelte";
   import { SNACKS, getDailySpecialSnack } from "$lib/soul/snacks.js";
-  import { readWorld } from "$lib/soul/worldSense.js";
+  import { worldStore } from "$lib/soul/worldSense.js";
   import {
     alive,
     wake,
@@ -73,8 +73,12 @@
   let songStopper = null;
   let isSinging = false;
   let activeKey = -1;
+  let copiedShareTimer = null;
+  let activeKeyTimer = null;
+  const kalimbaCancels = new Set();
+  const floaterTimers = new Set();
 
-  $: specialSnack = getDailySpecialSnack(readWorld());
+  $: specialSnack = getDailySpecialSnack($worldStore);
   $: allSnacks = [specialSnack, ...SNACKS];
   $: petInstrument = instrumentForCfg(cfg);
   $: petThemeHex = cfg.customGradient
@@ -103,7 +107,8 @@
     try {
       await navigator.clipboard?.writeText(url);
       copiedShare = true;
-      setTimeout(() => (copiedShare = false), 1800);
+      clearTimeout(copiedShareTimer);
+      copiedShareTimer = setTimeout(() => (copiedShare = false), 1800);
     } catch {
       /* ignore */
     }
@@ -124,7 +129,11 @@
       `${Math.round((Math.random() - 0.5) * 16)}deg`,
     );
     stageFlayerEl.appendChild(f);
-    setTimeout(() => f.remove(), 1350);
+    const id = setTimeout(() => {
+      floaterTimers.delete(id);
+      f.remove();
+    }, 1350);
+    floaterTimers.add(id);
   }
 
   function inviteVisitor(vCfg, vId, vOwner = "") {
@@ -156,14 +165,18 @@
 
   function hitKalimba(i) {
     activeKey = i;
-    setTimeout(() => {
+    clearTimeout(activeKeyTimer);
+    activeKeyTimer = setTimeout(() => {
       if (activeKey === i) activeKey = -1;
     }, 180);
     mascot?.pulse?.();
-    playKalimbaKey(i, cfg, (replySym) => {
+    let handle;
+    handle = playKalimbaKey(i, cfg, (replySym) => {
+      if (handle?.cancel) kalimbaCancels.delete(handle.cancel);
       mascot?.react?.(0.7);
       spawnNoteFloater(replySym || "♪");
     });
+    if (handle?.cancel) kalimbaCancels.add(handle.cancel);
     spawnNoteFloater("♩");
   }
 
@@ -291,6 +304,12 @@
   onDestroy(() => {
     songStopper?.stop();
     clearTimeout(visitorTimer);
+    clearTimeout(copiedShareTimer);
+    clearTimeout(activeKeyTimer);
+    for (const cancel of kalimbaCancels) cancel();
+    kalimbaCancels.clear();
+    for (const id of floaterTimers) clearTimeout(id);
+    floaterTimers.clear();
     sleep();
     delete CHARACTERS[CUSTOM_KEY];
     if (studioBackup) {

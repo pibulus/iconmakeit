@@ -24,6 +24,7 @@ export const GET = ({ params }) => {
 
   return json(
     {
+      id: base,
       name: `${name} — a little glitch pet`,
       short_name: shortName,
       description: "a tiny alive icon, made with iconmakeit",
@@ -31,7 +32,7 @@ export const GET = ({ params }) => {
       scope: base,
       display: "standalone",
       display_override: ["standalone", "minimal-ui"],
-      background_color: "#f6f2fc",
+      background_color: "#fff9ee",
       theme_color: theme,
       orientation: "portrait-primary",
       icons: [

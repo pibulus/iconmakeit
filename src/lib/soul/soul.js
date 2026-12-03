@@ -117,7 +117,7 @@ function loadBodyVitals() {
       const baseHunger = Number.isFinite(prevHunger) ? prevHunger : 0.25;
       body.hunger = Math.max(
         0,
-        Math.min(1, baseHunger + (SOUL.tune.hungerRisePerMin * elapsedMins) / 4),
+        Math.min(1, baseHunger + SOUL.tune.hungerRisePerMin * elapsedMins),
       );
       body.lastTended = prevTended;
     } else if (Number.isFinite(prevHunger)) {
@@ -197,6 +197,7 @@ let speechEpoch = 0;
 let activeAbort = null;
 let activePriority = -1;
 let bubbleClearAt = 0;
+let lastAppliedMoodName = null;
 
 function trackTimeout(fn, ms) {
   const id = setTimeout(() => {
@@ -329,7 +330,10 @@ const MOOD_LID = {
 
 function applyMoodLook(mood) {
   const look = SOUL.moodLook[mood.name] || SOUL.moodLook.content;
-  patchState({ behavior: { ...look.behavior } });
+  if (mood.name !== lastAppliedMoodName) {
+    lastAppliedMoodName = mood.name;
+    patchState({ behavior: { ...look.behavior } });
+  }
   try {
     document.documentElement.style.setProperty(
       "--mascot-lid",
@@ -350,7 +354,7 @@ function showLocalBubble(line, kind = "jackpot", durationMs = 6200) {
   speechThinking.set(false);
   bubbleClearAt = Date.now() + durationMs;
   speechStore.set({ text: line, id: ++speechSeq, durationMs, kind });
-  setTimeout(() => {
+  trackTimeout(() => {
     if (Date.now() >= bubbleClearAt) activePriority = -1;
   }, durationMs + 50);
 }
@@ -609,6 +613,8 @@ export function forgetEverything() {
   wipeDiary();
   wipeFascination();
   clearHistory();
+  settings.clear();
+  refreshConnection();
   try {
     localStorage.removeItem(scopedKey(BODY_KEY));
     localStorage.removeItem(scopedKey(TAPS_KEY));
@@ -679,6 +685,7 @@ export function wake({ scopeId = "studio", petName = "" } = {}) {
   speechEpoch++;
   activeAbort = null;
   activePriority = -1;
+  lastAppliedMoodName = null;
   body.speaking = false;
   bubbleClearAt = 0;
   speechStore.set(null);
@@ -754,6 +761,7 @@ export function sleep() {
   activeAbort?.abort();
   activeAbort = null;
   activePriority = -1;
+  lastAppliedMoodName = null;
   body.speaking = false;
   bubbleClearAt = 0;
 

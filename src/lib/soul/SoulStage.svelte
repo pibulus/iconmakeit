@@ -13,14 +13,14 @@
     feedSnack,
   } from "./soul.js";
   import { SNACKS, getDailySpecialSnack } from "./snacks.js";
-  import { readWorld } from "./worldSense.js";
+  import { worldStore } from "./worldSense.js";
   import BrainDrawer from "./BrainDrawer.svelte";
 
   let showBrain = false;
   let showSnacks = false;
   let utterance = "";
 
-  $: specialSnack = getDailySpecialSnack(readWorld());
+  $: specialSnack = getDailySpecialSnack($worldStore);
   $: allSnacks = [specialSnack, ...SNACKS];
 
   function sendTalk() {

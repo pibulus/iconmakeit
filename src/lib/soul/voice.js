@@ -48,6 +48,14 @@ export const settings = {
   getModel: () => ls.get(MODEL_K, SOUL.openrouter.defaultModel),
   setModel: (v) => ls.set(MODEL_K, v.trim() || SOUL.openrouter.defaultModel),
   hasKey: () => !!ls.get(KEY_K),
+  clear: () => {
+    try {
+      localStorage.removeItem(KEY_K);
+      localStorage.removeItem(MODEL_K);
+    } catch {
+      /* ignore */
+    }
+  },
 };
 
 // describe the creature's state for the model — generated live, never canned.
@@ -144,6 +152,7 @@ export function parseSay(text) {
 
   line = line
     .replace(/^\s*THINK\s*:.*?SAY\s*:/is, "")
+    .replace(/(?:\n|\s)\s*THINK\s*:[\s\S]*$/i, "")
     .replace(/\*[^*]*\*/g, "")
     .replace(/^\s*\([^)]*\)\s*/g, "")
     .replace(/^(?:pet|creature|gremlin|assistant|me)\s*:\s*/i, "")
@@ -152,6 +161,8 @@ export function parseSay(text) {
     .replace(/["“”]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+
+  if (/^\s*THINK\s*:/i.test(line)) return "";
 
   if (line.length > 140) {
     const cut = line.slice(0, 140);
@@ -323,6 +334,25 @@ export async function canSpeak() {
   return false;
 }
 
+async function fetchWithTimeout(url, opts, timeoutMs = 14000, parentSignal) {
+  const ctrl = new AbortController();
+  const onParentAbort = () => ctrl.abort();
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      ctrl.abort();
+    } else {
+      parentSignal.addEventListener("abort", onParentAbort, { once: true });
+    }
+  }
+  const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal });
+  } finally {
+    clearTimeout(tid);
+    parentSignal?.removeEventListener("abort", onParentAbort);
+  }
+}
+
 /**
  * Ask the active brain for one short line.
  * Returns empty string if aborted by caller (so superseded calls stay silent).
@@ -345,54 +375,62 @@ export async function speak(kind, mood, payload, look, extra = {}) {
   // 1. server proxy first ($0 Groq / Gemma waterfall)
   if (await probeServer()) {
     try {
-      const res = await fetch("/api/soul", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetchWithTimeout(
+        "/api/soul",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages,
+            model: settings.getModel(),
+            max_tokens: maxTokens,
+            temperature: SOUL.openrouter.temperature,
+          }),
+        },
+        14000,
         signal,
-        body: JSON.stringify({
-          messages,
-          model: settings.getModel(),
-          max_tokens: maxTokens,
-          temperature: SOUL.openrouter.temperature,
-        }),
-      });
+      );
       if (signal?.aborted) return "";
       if (res.ok) {
         const data = await res.json();
         const line = recordReply(data?.text, "server");
         if (line) return line;
       }
-    } catch (err) {
-      if (err?.name === "AbortError" || signal?.aborted) return "";
+    } catch {
+      if (signal?.aborted) return "";
     }
   }
 
   // 2. direct OpenRouter with user-supplied BYO key
   if (settings.hasKey()) {
     try {
-      const res = await fetch(SOUL.openrouter.endpoint, {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + settings.getKey(),
-          "Content-Type": "application/json",
-          "HTTP-Referer": location.origin,
-          "X-Title": "iconmakeit",
+      const res = await fetchWithTimeout(
+        SOUL.openrouter.endpoint,
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + settings.getKey(),
+            "Content-Type": "application/json",
+            "HTTP-Referer": location.origin,
+            "X-Title": "iconmakeit",
+          },
+          body: JSON.stringify({
+            model: settings.getModel(),
+            max_tokens: maxTokens,
+            temperature: SOUL.openrouter.temperature,
+            messages,
+          }),
         },
+        14000,
         signal,
-        body: JSON.stringify({
-          model: settings.getModel(),
-          max_tokens: maxTokens,
-          temperature: SOUL.openrouter.temperature,
-          messages,
-        }),
-      });
+      );
       if (signal?.aborted) return "";
       const data = await res.json();
       const txt = data?.choices?.[0]?.message?.content?.trim();
       const line = recordReply(txt, "byok");
       if (line) return line;
-    } catch (err) {
-      if (err?.name === "AbortError" || signal?.aborted) return "";
+    } catch {
+      if (signal?.aborted) return "";
     }
   }
 

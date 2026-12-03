@@ -7,7 +7,7 @@
   import { petTransparentSvg } from "$lib/petMiniSvg.js";
   import { loadGardenPets, removeGardenPet } from "$lib/soul/gardenRoster.js";
   import { SNACKS, getDailySpecialSnack } from "$lib/soul/snacks.js";
-  import { readWorld } from "$lib/soul/worldSense.js";
+  import { worldStore, startWorldSense, stopWorldSense } from "$lib/soul/worldSense.js";
   import { parseSay } from "$lib/soul/voice.js";
   import { instrumentForCfg, createChoirLoop } from "$lib/soul/musicBox.js";
   import { stopRadio, radioState } from "$lib/soul/pocketRadio.js";
@@ -56,8 +56,9 @@
   let speechTimer = null;
   let snackTimer = null;
   let speechSeq = 0;
+  let noteTimers = new Set();
 
-  $: specialSnack = getDailySpecialSnack(readWorld());
+  $: specialSnack = getDailySpecialSnack($worldStore);
   $: allSnacks = [specialSnack, ...SNACKS];
   $: selectedCritter =
     critters.find((c) => c.id === selectedId) || critters[0] || null;
@@ -132,13 +133,15 @@
 
   function popNote(petId, sym = "♪") {
     hopping = { ...hopping, [petId]: { sym } };
-    setTimeout(() => {
+    const id = setTimeout(() => {
+      noteTimers.delete(id);
       if (hopping[petId]?.sym === sym) {
         const copy = { ...hopping };
         delete copy[petId];
         hopping = copy;
       }
     }, 340);
+    noteTimers.add(id);
   }
 
   function fallbackLine(pet) {
@@ -161,9 +164,16 @@
   }
 
   async function askCritterSpeak(pet, promptLine) {
-    speechAbort?.abort();
+    speechAbort?.cancel();
     const ctrl = new AbortController();
-    speechAbort = ctrl;
+    let cancelled = false;
+    speechAbort = {
+      cancel: () => {
+        cancelled = true;
+        ctrl.abort();
+      },
+    };
+    const tid = setTimeout(() => ctrl.abort(), 12000);
     const hats = (pet.config?.accessories || []).join(", ") || "none";
     try {
       const res = await fetch("/api/soul", {
@@ -184,7 +194,7 @@
           ],
         }),
       });
-      if (ctrl.signal.aborted) return;
+      if (cancelled) return;
       if (res.ok) {
         const data = await res.json();
         const line = parseSay(data?.text || "");
@@ -194,8 +204,11 @@
         }
       }
     } catch {
-      if (ctrl.signal.aborted) return;
+      if (cancelled) return;
+    } finally {
+      clearTimeout(tid);
     }
+    if (cancelled) return;
     setBubble(pet.id, fallbackLine(pet));
   }
 
@@ -218,20 +231,25 @@
 
   function tossSnack(snack) {
     if (!critters.length) return;
-    const targetX = Math.round(22 + Math.random() * 56);
-    const targetY = Math.round(50 + Math.random() * 24);
-    droppedSnack = { x: targetX, y: targetY, snack };
-
-    // Pick selected critter or nearest to scurry over and munch it
+    // Pick selected critter or random, and land the snack right in its own lane
     const eater =
       selectedCritter || critters[(Math.random() * critters.length) | 0];
     selectedId = eater.id;
+    const home = homePositions[eater.id] || positions[eater.id] || { x: 50, y: 68 };
+    const hopX = Math.max(10, Math.min(90, home.x + (Math.random() - 0.5) * 3));
+    const hopY = Math.max(54, Math.min(86, home.y + (Math.random() - 0.5) * 4));
+    const snackX = Math.max(
+      12,
+      Math.min(88, hopX + (hopX < 50 ? 3 : -3)),
+    );
+    const snackY = Math.max(52, Math.min(88, hopY + 4));
+    droppedSnack = { x: Math.round(snackX * 10) / 10, y: Math.round(snackY * 10) / 10, snack };
     positions = {
       ...positions,
       [eater.id]: {
-        x: targetX,
-        y: targetY,
-        flip: targetX < (positions[eater.id]?.x ?? 50) ? -1 : 1,
+        x: Math.round(hopX * 10) / 10,
+        y: Math.round(hopY * 10) / 10,
+        flip: snackX < (positions[eater.id]?.x ?? 50) ? -1 : 1,
       },
     };
 
@@ -281,6 +299,7 @@
   }
 
   onMount(() => {
+    startWorldSense();
     critters = loadGardenPets(10).map((p, i) => ({
       ...p,
       svg: petTransparentSvg(p.config, `g-${i}`),
@@ -293,10 +312,13 @@
   onDestroy(() => {
     stopChoir();
     stopRadio();
+    stopWorldSense();
     clearInterval(wanderTimer);
     clearTimeout(speechTimer);
     clearTimeout(snackTimer);
-    speechAbort?.abort();
+    for (const id of noteTimers) clearTimeout(id);
+    noteTimers.clear();
+    speechAbort?.cancel();
   });
 </script>
 
@@ -307,6 +329,18 @@
     content="Hang out with the Gang and every critter you hatched — toss snacks, spark a Chao Choir Jam, or tune in to KPAB pocket radio."
   />
   <meta name="theme-color" content="#fff9ee" />
+  <link rel="canonical" href="https://iconmakeit.app/garden" />
+  <meta property="og:title" content="Chao Garden — iconmakeit" />
+  <meta
+    property="og:description"
+    content="Hang out with the Gang and every critter you hatched — toss snacks, spark a Chao Choir Jam, or tune in to KPAB pocket radio."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://iconmakeit.app/garden" />
+  <meta property="og:image" content="https://iconmakeit.app/og-image.png" />
+  <meta property="og:image:alt" content="iconmakeit Chao Garden preview" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://iconmakeit.app/og-image.png" />
 </svelte:head>
 
 <a class="skip-link" href="#main-content">Skip to main content</a>

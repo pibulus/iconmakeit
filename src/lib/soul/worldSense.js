@@ -24,12 +24,14 @@
 // sleep. All getters are synchronous reads of the cached state; fetches and
 // event subscriptions happen in the background.
 
+import { writable } from "svelte/store";
+
 const WEATHER_CACHE_KEY = "iconmakeit.soul.weather.v1";
 const WEATHER_TTL_MS = 30 * 60 * 1000; // city weather ~30 min fresh
 const GEO_CACHE_KEY = "iconmakeit.soul.geo.v1"; // tz-city → coords, keyed by tz
 const OTD_CACHE_KEY = "iconmakeit.soul.onthisday.v1"; // one history fact per day
 
-// ── live state (sync-readable) ───────────────────────────────────────
+// ── live state (sync-readable + reactive store) ──────────────────────
 const state = {
   city: null, // "Melbourne" (from the timezone string, not geolocation)
   weather: null, // { desc, temp, wind, isDay, code } or null
@@ -42,7 +44,14 @@ const state = {
   onThisDay: null, // { year, text } — one real history fact for today
 };
 
+export const worldStore = writable({ ...state });
+
+function publish() {
+  worldStore.set({ ...state });
+}
+
 let running = false;
+let consumers = 0;
 let weatherTimer = null;
 const listeners = []; // [target, event, fn] for clean teardown
 
@@ -154,6 +163,7 @@ async function fetchWeather() {
     if (cached && Date.now() - cached.at < WEATHER_TTL_MS) {
       state.weather = cached.weather;
       state.city = cached.city || state.city;
+      publish();
       return;
     }
   } catch {
@@ -179,6 +189,7 @@ async function fetchWeather() {
       isDay: cw.is_day === 1,
       code: cw.weathercode,
     };
+    publish();
     try {
       localStorage.setItem(
         WEATHER_CACHE_KEY,
@@ -205,6 +216,7 @@ async function fetchOnThisDay() {
     const cached = JSON.parse(localStorage.getItem(OTD_CACHE_KEY) || "null");
     if (cached && cached.day === dayKey) {
       state.onThisDay = cached.fact;
+      publish();
       return;
     }
   } catch {
@@ -225,6 +237,7 @@ async function fetchOnThisDay() {
     const hit = short[(Math.random() * short.length) | 0];
     if (!hit) return;
     state.onThisDay = { year: hit.year, text: hit.text };
+    publish();
     try {
       localStorage.setItem(
         OTD_CACHE_KEY,
@@ -245,6 +258,7 @@ async function watchBattery() {
     const b = await navigator.getBattery();
     const update = () => {
       state.battery = { level: b.level, charging: b.charging };
+      publish();
     };
     update();
     for (const ev of ["levelchange", "chargingchange"]) {
@@ -262,6 +276,7 @@ function watchNetwork() {
     const conn = navigator.connection;
     state.netClass = conn?.effectiveType || null;
     state.saveData = !!conn?.saveData;
+    publish();
   };
   update();
   for (const ev of ["online", "offline"]) {
@@ -279,6 +294,7 @@ function watchRoom() {
   const update = () => {
     state.darkMode = !!dark?.matches;
     state.smallScreen = window.innerWidth < 560;
+    publish();
   };
   update();
   if (dark?.addEventListener) {
@@ -291,7 +307,12 @@ function watchRoom() {
 
 // ── lifecycle ─────────────────────────────────────────────────────────
 export function startWorldSense() {
-  if (running || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
+  consumers++;
+  if (running) {
+    publish();
+    return;
+  }
   running = true;
   state.city = cityFromTz();
   watchNetwork();
@@ -299,10 +320,13 @@ export function startWorldSense() {
   watchBattery();
   fetchWeather();
   fetchOnThisDay();
+  publish();
   weatherTimer = setInterval(fetchWeather, WEATHER_TTL_MS);
 }
 
 export function stopWorldSense() {
+  if (consumers > 0) consumers--;
+  if (consumers > 0 || !running) return;
   running = false;
   clearInterval(weatherTimer);
   weatherTimer = null;

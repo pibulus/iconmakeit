@@ -25,10 +25,39 @@
     if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
     dispatch("close");
   }
+  function getFocusable() {
+    if (!dialogEl) return [];
+    return [
+      ...dialogEl.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => el.offsetParent !== null);
+  }
   function onKeydown(e) {
-    if (open && e.key === "Escape") {
+    if (!open) return;
+    if (e.key === "Escape") {
       e.preventDefault();
       requestClose();
+      return;
+    }
+    if (e.key === "Tab") {
+      const items = getFocusable();
+      if (!items.length) {
+        e.preventDefault();
+        dialogEl?.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || document.activeElement === dialogEl) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   }
 </script>
@@ -65,8 +94,7 @@
     position: fixed;
     inset: 0;
     z-index: 1000;
-    background: rgba(43, 36, 64, 0.4);
-    backdrop-filter: blur(4px);
+    background: rgba(30, 23, 20, 0.52);
     border: none;
   }
   .im-modal {

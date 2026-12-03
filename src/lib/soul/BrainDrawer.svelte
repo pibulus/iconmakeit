@@ -3,6 +3,7 @@
   // BrainDrawer — Spirit Almanac: vitals, tastes, chatter, receipt stub.
   // Used by both Studio (SoulStage) and /pet/[id] so they stay in sync.
   // ===================================================================
+  import { onDestroy } from "svelte";
   import { browser } from "$app/environment";
   import {
     alive,
@@ -17,7 +18,7 @@
   import { brainSource, recentSpeech } from "./voice.js";
   import { memory } from "./memory.js";
   import { senseVector } from "./senses.js";
-  import { senseReadout } from "./worldSense.js";
+  import { senseReadout, worldStore } from "./worldSense.js";
   import { getStatSheet } from "./statSheet.js";
   import { dailyFascination } from "./fascination.js";
   import { recentMoments } from "./diary.js";
@@ -53,6 +54,10 @@
     }
   }
 
+  onDestroy(() => {
+    clearTimeout(secretTapTimer);
+  });
+
   $: sourceLabel =
     $brainSource === "server"
       ? "● spirit awake"
@@ -68,7 +73,7 @@
   $: sheet = $alive && $soulRevision >= 0 ? getStatSheet() : null;
   $: fasc = $alive && $soulRevision >= 0 ? dailyFascination() : null;
   $: moments = $alive && $soulRevision >= 0 ? recentMoments(3) : [];
-  $: senses = $alive && $soulRevision >= 0 ? senseReadout() : [];
+  $: senses = $alive && $soulRevision >= 0 && $worldStore ? senseReadout() : [];
   $: favHex = sheet?.tastes ? hexForFavColour(sheet.tastes.favColour) : "#7c5cdb";
   $: receiptName = ($petNameStore || "LITTLE GUY").toUpperCase();
   $: receiptNum = String(sheet?.tastes?.luckyNumber ?? 7).padStart(4, "0");
@@ -102,6 +107,8 @@
 
   function wipe() {
     forgetEverything();
+    apiKey = "";
+    model = soulSettings.getModel();
   }
 </script>
 
