@@ -1,9 +1,8 @@
 // ===================================================================
-// petRenderSvg.js — shared SVG builders & rsvg-convert rasterizer for
-// /pet/<id>/icon-<size>.png and /pet/<id>/og-image.png.
+// petRenderSvg.js — pure SVG builders for /pet/<id>/icon-<size>.png
+// and /pet/<id>/og-image.png (square -70 -140 1164 1164 viewBox fits hats).
 // ===================================================================
 
-import { spawn } from "node:child_process";
 import { buildShapeContract, shapeBBox } from "$lib/shapeEngine.js";
 import { contractToRender } from "$lib/export.js";
 import {
@@ -16,6 +15,7 @@ import { iconThemes } from "$lib/mascotThemes.js";
 import ghostSvgRaw from "$lib/components/mascot/art/ghost.svg?raw";
 
 const INK = "#1e1714";
+const SQUARE_VB = "-70 -140 1164 1164";
 
 export function stopsForConfig(cfg) {
   const t = iconThemes[cfg.theme] || iconThemes.purple;
@@ -71,9 +71,9 @@ export function ghostToRender(stops, opts = {}) {
   const stopEls = buildStopElements(stops);
   const accLayer = accessoryGroupSvg(opts, REFERENCE_ANCHORS);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SQUARE_VB}" width="1024" height="1024">
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">${stopEls}</linearGradient></defs>
-  <rect width="1024" height="1024" fill="${cream}"/>
+  <rect x="-70" y="-140" width="1164" height="1164" fill="${cream}"/>
   <path d="${dOf("mascot-background")}" fill="url(#g)"/>
   <path d="${dOf("mascot-body-path")}" fill="${INK}"/>
   <path d="${dOf("mascot-eye-left-path")}" fill="${INK}"/>
@@ -84,19 +84,60 @@ export function ghostToRender(stops, opts = {}) {
 
 export function petSvgForConfig(cfg) {
   const stops = stopsForConfig(cfg);
+  let raw;
   if (cfg.shape.kind === "ghost") {
-    return ghostToRender(stops, {
+    raw = ghostToRender(stops, {
       accessories: cfg.accessories,
       placement: cfg.placement,
     });
+  } else {
+    const contractSvg = buildShapeContract(cfg.shape);
+    const anchors = autoAnchors(shapeBBox(cfg.shape));
+    raw = contractToRender(contractSvg, stops, {
+      accessories: cfg.accessories,
+      anchors,
+      placement: cfg.placement,
+    })
+      .replace(/viewBox="0 0 1024 1024"/i, `viewBox="${SQUARE_VB}"`)
+      .replace(
+        /<rect width="1024" height="1024" fill="([^"]*)"\s*\/>/i,
+        '<rect x="-70" y="-140" width="1164" height="1164" fill="$1"/>',
+      );
   }
-  const contractSvg = buildShapeContract(cfg.shape);
-  const anchors = autoAnchors(shapeBBox(cfg.shape));
-  return contractToRender(contractSvg, stops, {
-    accessories: cfg.accessories,
-    anchors,
-    placement: cfg.placement,
-  });
+  return raw;
+}
+
+function layoutOgName(rawName) {
+  const chars = [...String(rawName || "little guy").trim()];
+  const len = chars.length || 1;
+  if (len <= 10) {
+    return { lines: [chars.join("")], size: 64, y: 288, step: 0 };
+  }
+  if (len <= 14) {
+    return { lines: [chars.join("")], size: 46, y: 282, step: 0 };
+  }
+  // Wrap cleanly into two lines for up to 24 wide glyphs (e.g. 24 W's)
+  const mid = Math.ceil(len / 2);
+  let splitAt = mid;
+  for (let d = 0; d <= 4; d++) {
+    if (chars[mid - d] === " ") {
+      splitAt = mid - d;
+      break;
+    }
+    if (chars[mid + d] === " ") {
+      splitAt = mid + d;
+      break;
+    }
+  }
+  const line1 = chars.slice(0, splitAt).join("").trim() || chars.slice(0, mid).join("");
+  const line2 = chars.slice(splitAt).join("").trim() || chars.slice(mid).join("");
+  const size = len <= 19 ? 40 : 32;
+  return {
+    lines: [line1, line2].filter(Boolean),
+    size,
+    y: 256,
+    step: size + 8,
+  };
 }
 
 export function petCardOgSvg(cfg) {
@@ -104,7 +145,8 @@ export function petCardOgSvg(cfg) {
   const inner = petSvg
     .replace(/^<\?xml[^>]*>\s*/i, "")
     .replace(/^<svg[^>]*>/i, "")
-    .replace(/<\/svg>\s*$/i, "");
+    .replace(/<\/svg>\s*$/i, "")
+    .replace(/<rect[^>]*fill="#f4f1e4"[^>]*\/>/i, "");
 
   const esc = (str) =>
     String(str || "")
@@ -113,45 +155,29 @@ export function petCardOgSvg(cfg) {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
 
-  const petName = esc(cfg.name || "little guy");
+  const nameLayout = layoutOgName(cfg.name || "little guy");
   const accent = primaryThemeHex(cfg);
+  const titleNodes = nameLayout.lines
+    .map(
+      (ln, idx) =>
+        `<text x="580" y="${nameLayout.y + idx * nameLayout.step}" font-family="Inter, sans-serif" font-size="${nameLayout.size}" font-weight="900" fill="#2b2440">${esc(ln)}</text>`,
+    )
+    .join("");
+  const subY = nameLayout.lines.length > 1 ? 356 : 346;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
   <rect width="1200" height="630" fill="#f6f2fc"/>
   <rect x="44" y="44" width="1112" height="542" rx="34" fill="#fff9ee" stroke="#2b2440" stroke-width="6"/>
   <rect x="86" y="94" width="442" height="442" rx="28" fill="#fffef7" stroke="#2b2440" stroke-width="5"/>
-  <svg x="107" y="115" width="400" height="400" viewBox="0 0 1024 1024">
+  <svg x="102" y="106" width="410" height="410" viewBox="${SQUARE_VB}">
     ${inner}
   </svg>
-  <rect x="580" y="150" width="248" height="46" rx="23" fill="${esc(accent)}" stroke="#2b2440" stroke-width="4"/>
-  <text x="704" y="181" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="800" fill="#fffef7">POCKET GLITCH PET</text>
-  <text x="580" y="290" font-family="Inter, Arial, sans-serif" font-size="68" font-weight="900" fill="#2b2440">${petName}</text>
-  <text x="580" y="352" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="700" fill="#554c68">Poke, stretch, sing, or drop a snack.</text>
-  <rect x="580" y="424" width="332" height="64" rx="32" fill="#ffe9a8" stroke="#2b2440" stroke-width="4"/>
-  <text x="746" y="465" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="25" font-weight="800" fill="#2b2440">made on iconmakeit.app</text>
+  <rect x="580" y="140" width="268" height="46" rx="23" fill="${esc(accent)}" stroke="#2b2440" stroke-width="4"/>
+  <text x="714" y="170" text-anchor="middle" font-family="Inter, sans-serif" font-size="20" font-weight="900" fill="#fffef7">POCKET GLITCH PET</text>
+  ${titleNodes}
+  <text x="580" y="${subY}" font-family="Inter, sans-serif" font-size="25" font-weight="900" fill="#554c68">Poke, stretch, sing, or drop a snack.</text>
+  <rect x="580" y="424" width="348" height="64" rx="32" fill="#ffe9a8" stroke="#2b2440" stroke-width="4"/>
+  <text x="754" y="464" text-anchor="middle" font-family="Inter, sans-serif" font-size="23" font-weight="900" fill="#2b2440">made on iconmakeit.app</text>
 </svg>`;
-}
-
-export function rasterizeSvg(svg, width, height = width) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      "rsvg-convert",
-      ["-w", String(width), "-h", String(height)],
-      {
-        stdio: ["pipe", "pipe", "pipe"],
-      },
-    );
-    const out = [];
-    let err = "";
-    child.stdout.on("data", (d) => out.push(d));
-    child.stderr.on("data", (d) => (err += d));
-    child.on("error", reject);
-    child.on("close", (code) =>
-      code === 0
-        ? resolve(Buffer.concat(out))
-        : reject(new Error(err.trim() || `rsvg-convert exit ${code}`)),
-    );
-    child.stdin.end(svg);
-  });
 }

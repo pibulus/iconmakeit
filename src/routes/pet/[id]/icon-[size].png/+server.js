@@ -4,7 +4,8 @@
 
 import { error } from "@sveltejs/kit";
 import { decodePetConfig } from "$lib/petCodec.js";
-import { petSvgForConfig, rasterizeSvg } from "$lib/petRenderSvg.js";
+import { petSvgForConfig } from "$lib/petRenderSvg.js";
+import { rasterizeSvg } from "$lib/server/resvg.js";
 import { checkRateLimit, getClientIp } from "$lib/server/perimeter.js";
 
 const SIZES = new Set(["180", "192", "512"]);

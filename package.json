@@ -32,6 +32,7 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-svelte": "^2.46.1",
     "globals": "^15.14.0",
+    "jsqr": "1.4.0",
     "postcss-import": "^16.1.0",
     "prettier": "^3.4.2",
     "prettier-plugin-svelte": "^3.3.3",
@@ -42,6 +43,7 @@
     "vite": "^6.0.0"
   },
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "qrcode-generator": "2.0.4"
   }
 }

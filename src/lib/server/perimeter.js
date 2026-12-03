@@ -41,8 +41,13 @@ export function isAllowedOrigin(request) {
 
 export function getClientIp(event) {
   const h = event.request.headers;
-  const nf = h.get("x-nf-client-connection-ip")?.trim();
-  if (nf) return nf;
+  if (
+    process.env.NETLIFY === "true" ||
+    process.env.DEPLOY_TARGET === "netlify"
+  ) {
+    const nf = h.get("x-nf-client-connection-ip")?.trim();
+    if (nf) return nf;
+  }
   if (process.env.TRUST_CF_CONNECTING_IP === "true") {
     const cf = h.get("cf-connecting-ip")?.trim();
     if (cf) return cf;

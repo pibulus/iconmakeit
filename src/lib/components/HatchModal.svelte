@@ -1,7 +1,7 @@
 <script>
   // HatchModal — your little guy's egg. Name it, watch the URL + QR live-update,
   // and open on phone + "Add to Home Screen" to install it as its own tiny app.
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, onDestroy } from "svelte";
   import { browser } from "$app/environment";
   import Modal from "./Modal.svelte";
   import { encodePetConfig } from "$lib/petCodec.js";
@@ -16,8 +16,14 @@
 
   const dispatch = createEventDispatcher();
   let copied = false;
+  let copyFailed = false;
+  let copiedTimer = null;
   let petName = "";
   let wasOpen = false;
+
+  onDestroy(() => {
+    clearTimeout(copiedTimer);
+  });
 
   // Seed name once each time the modal opens
   $: if (open && !wasOpen) {
@@ -45,18 +51,23 @@
   async function copy() {
     if (!url) return;
     if (petId) saveGardenPet(petId, petName.trim());
+    copyFailed = false;
     try {
       await navigator.clipboard.writeText(url);
       play("click");
       copied = true;
-      setTimeout(() => (copied = false), 1800);
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (copied = false), 1800);
     } catch {
-      /* ignore */
+      copyFailed = true;
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (copyFailed = false), 2500);
     }
   }
 
   async function sharePet() {
     if (!url) return;
+    if (petId) saveGardenPet(petId, petName.trim());
     if (canShare) {
       try {
         await navigator.share({
@@ -129,7 +140,7 @@
         on:focus={(e) => e.currentTarget.select()}
       />
       <button type="button" class="btn btn-magic btn-sm" on:click={copy}>
-        {copied ? "copied!" : "copy"}
+        {copied ? "copied!" : copyFailed ? "select below" : "copy"}
       </button>
     </div>
 

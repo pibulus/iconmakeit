@@ -9,6 +9,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { rasterizeSvg } from "$lib/server/resvg.js";
 import {
   checkRateLimit,
   getClientIp,
@@ -56,24 +57,9 @@ function run(cmd, args, opts = {}) {
   });
 }
 
-function rasterize(svg, size, out) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      "rsvg-convert",
-      ["-w", String(size), "-h", String(size), "-o", out],
-      { stdio: ["pipe", "ignore", "pipe"] },
-    );
-    let err = "";
-    child.stderr.on("data", (d) => (err += d));
-    child.on("error", reject);
-    child.on("close", (code) =>
-      code === 0
-        ? resolve()
-        : reject(new Error(err.trim() || `rsvg-convert exit ${code}`)),
-    );
-    child.stdin.write(svg);
-    child.stdin.end();
-  });
+async function rasterize(svg, size, out) {
+  const png = await rasterizeSvg(svg, size);
+  await writeFile(out, png);
 }
 
 async function readBody(request) {

@@ -8,7 +8,7 @@ const CSP_DIRECTIVES = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' blob: data: https://kpab.fm https://ice2.somafm.com",
-  "connect-src 'self' https://hits.madebypablo.app https://geocoding-api.open-meteo.com https://api.open-meteo.com https://en.wikipedia.org https://kpab.fm",
+  "connect-src 'self' https://hits.madebypablo.app https://geocoding-api.open-meteo.com https://api.open-meteo.com https://en.wikipedia.org https://kpab.fm https://openrouter.ai",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "frame-ancestors 'none'",

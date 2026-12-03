@@ -3,6 +3,8 @@
   // /pet/<id> — a hatched glitch pet, living at its own URL.
   // ===================================================================
   import { onMount, onDestroy, tick } from "svelte";
+  import { get } from "svelte/store";
+  import { iconState, patchState } from "$lib/iconState.js";
 
   import {
     Mascot,
@@ -13,7 +15,6 @@
   } from "$lib/components/mascot";
   import { paletteFromStops, iconThemes } from "$lib/mascotThemes";
   import { buildShapeContract } from "$lib/shapeEngine.js";
-  import { patchState } from "$lib/iconState.js";
   import { playBoop, soundEnabled, toggleSound } from "$lib/soundService.js";
   import { imageColour } from "$lib/imageColour.js";
   import { decodePetConfig } from "$lib/petCodec.js";
@@ -55,9 +56,12 @@
     .replace(/^[\s\S]*?<svg[^>]*>/, "")
     .replace(/<\/svg>\s*$/, "");
 
+  const SITE_ORIGIN = "https://iconmakeit.app";
+
   let mascot;
   let defsEl;
   let stageAnchors = null;
+  let studioBackup = null;
   let utterance = "";
   let showSnacks = false;
   let showSing = false;
@@ -77,7 +81,9 @@
     ? cfg.customGradient.split(",")[0].split("@")[0].trim()
     : iconThemes[cfg.theme]?.start || "#7c5cdb";
   $: petTitle = `${cfg.name || "little guy"} — glitch pet`;
-  $: ogImagePath = `/pet/${data.id}/og-image.png`;
+  $: canonicalPetUrl = `${SITE_ORIGIN}/pet/${data.id}`;
+  $: ogImageUrl = `${SITE_ORIGIN}/pet/${data.id}/og-image.png`;
+  $: ogImageAlt = `${cfg.name || "little guy"} pocket glitch pet card`;
 
   async function sharePetPage() {
     const url = typeof window !== "undefined" ? window.location.href : "";
@@ -220,6 +226,22 @@
   }
 
   onMount(async () => {
+    const prev = get(iconState);
+    studioBackup = {
+      source: prev.source ? { ...prev.source } : null,
+      contractSvg: prev.contractSvg ?? null,
+      renderSvg: prev.renderSvg ?? null,
+      character: prev.character || "ghost",
+      shape: prev.shape ? structuredClone(prev.shape) : null,
+      accessories: [...(prev.accessories || [])],
+      accessoryScale: prev.accessoryScale,
+      accessoryX: prev.accessoryX,
+      accessoryY: prev.accessoryY,
+      accessoryRotate: prev.accessoryRotate,
+      theme: prev.theme,
+      customGradient: prev.customGradient,
+      behavior: prev.behavior ? { ...prev.behavior } : {},
+    };
     patchState({
       shape: isGhost ? null : cfg.shape,
       character: "ghost",
@@ -271,6 +293,23 @@
     clearTimeout(visitorTimer);
     sleep();
     delete CHARACTERS[CUSTOM_KEY];
+    if (studioBackup) {
+      patchState(studioBackup);
+      if (studioBackup.customGradient) {
+        const stops = studioBackup.customGradient
+          .split(",")
+          .map((c) => c.split("@")[0].trim())
+          .filter(Boolean);
+        registerMascotTheme(
+          "__custom__",
+          paletteFromStops(stops[0], stops[stops.length - 1] || stops[0]),
+        );
+        setEngineTheme("__custom__");
+      } else {
+        setEngineTheme(studioBackup.theme);
+      }
+      studioBackup = null;
+    }
   });
 </script>
 
@@ -299,7 +338,9 @@
     property="og:description"
     content="Poke, stretch, sing, or drop a snack on this pocket glitch pet."
   />
-  <meta property="og:image" content={ogImagePath} />
+  <meta property="og:url" content={canonicalPetUrl} />
+  <meta property="og:image" content={ogImageUrl} />
+  <meta property="og:image:alt" content={ogImageAlt} />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -309,7 +350,8 @@
     name="twitter:description"
     content="Poke, stretch, sing, or drop a snack on this pocket glitch pet."
   />
-  <meta name="twitter:image" content={ogImagePath} />
+  <meta name="twitter:image" content={ogImageUrl} />
+  <meta name="twitter:image:alt" content={ogImageAlt} />
 </svelte:head>
 
 {#if contractInner}

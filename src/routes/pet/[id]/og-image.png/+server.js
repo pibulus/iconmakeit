@@ -4,7 +4,8 @@
 
 import { error } from "@sveltejs/kit";
 import { decodePetConfig } from "$lib/petCodec.js";
-import { petCardOgSvg, rasterizeSvg } from "$lib/petRenderSvg.js";
+import { petCardOgSvg } from "$lib/petRenderSvg.js";
+import { rasterizeSvg } from "$lib/server/resvg.js";
 import { checkRateLimit, getClientIp } from "$lib/server/perimeter.js";
 
 export const GET = async (event) => {
@@ -19,7 +20,7 @@ export const GET = async (event) => {
   if (!cfg) throw error(404, "no such pet");
 
   try {
-    const png = await rasterizeSvg(petCardOgSvg(cfg), 1200, 630);
+    const png = await rasterizeSvg(petCardOgSvg(cfg), 1200);
     return new Response(png, {
       headers: {
         "Content-Type": "image/png",

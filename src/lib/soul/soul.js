@@ -690,6 +690,8 @@ export function wake({ scopeId = "studio", petName = "" } = {}) {
 
   const s = get(iconState);
   designSnapshot = {
+    shape: s.shape ? structuredClone(s.shape) : null,
+    accessories: [...(s.accessories || [])],
     theme: s.theme,
     customGradient: s.customGradient,
     behavior: { ...s.behavior },

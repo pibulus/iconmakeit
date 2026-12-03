@@ -20,7 +20,7 @@
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://hits.madebypablo.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.qrserver.com; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://hits.madebypablo.app https://geocoding-api.open-meteo.com https://api.open-meteo.com https://en.wikipedia.org https://openrouter.ai; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://hits.madebypablo.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data: https://kpab.fm https://ice2.somafm.com; connect-src 'self' https://hits.madebypablo.app https://geocoding-api.open-meteo.com https://api.open-meteo.com https://en.wikipedia.org https://kpab.fm https://openrouter.ai; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
 [[headers]]
   for = "/api/*"
