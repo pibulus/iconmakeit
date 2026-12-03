@@ -2,6 +2,13 @@
   command = "npm run build"
   publish = "build"
 
+[functions]
+  included_files = [
+    ".netlify/server/_app/immutable/assets/**",
+    "node_modules/@resvg/resvg-wasm/index_bg.wasm",
+    "src/lib/server/fonts/Inter-Black.ttf",
+  ]
+
 # DEPLOY_TARGET=netlify is REQUIRED and is set on the Netlify site, not here —
 # svelte.config.js falls through to adapterNode without it.
 

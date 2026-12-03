@@ -193,6 +193,11 @@ async function tryGoogle(
   deadline = Date.now() + 12000,
 ) {
   if (!geminiKey) return null;
+  const baseUrl = (
+    !process.env.ICONMAKEIT_GEMINI_KEY && process.env.GOOGLE_GEMINI_BASE_URL
+      ? process.env.GOOGLE_GEMINI_BASE_URL
+      : "https://generativelanguage.googleapis.com"
+  ).replace(/\/+$/, "");
   const contents = buildGoogleContents(messages);
   const models = [
     {
@@ -210,7 +215,7 @@ async function tryGoogle(
     if (remaining < 1200) break;
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${id}:generateContent`,
+        `${baseUrl}/v1beta/models/${id}:generateContent`,
         {
           method: "POST",
           headers: {

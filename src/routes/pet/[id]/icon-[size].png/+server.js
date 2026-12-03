@@ -29,7 +29,8 @@ export const GET = async (event) => {
         "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
-  } catch {
+  } catch (err) {
+    console.error("[pet-render] icon error:", err?.message || err);
     throw error(500, "icon render failed");
   }
 };

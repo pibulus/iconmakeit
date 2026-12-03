@@ -3,6 +3,8 @@
 // OFL Inter-Black font (works identically on Vite, adapter-node, & Netlify).
 // ===================================================================
 
+import fs from "node:fs";
+import path from "node:path";
 import { read } from "$app/server";
 import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import wasmAsset from "@resvg/resvg-wasm/index_bg.wasm?url";
@@ -11,14 +13,37 @@ import interFontAsset from "$lib/server/fonts/Inter-Black.ttf?url";
 let readyPromise = null;
 let fontBytes = null;
 
+async function loadAssetBytes(assetUrl, fallbackRelPath) {
+  try {
+    return new Uint8Array(await read(assetUrl).arrayBuffer());
+  } catch {
+    /* fall through to bundled filesystem paths on serverless adapters */
+  }
+  const cleanAsset = String(assetUrl || "").replace(/^\/+/, "");
+  const candidates = [
+    cleanAsset && path.resolve(process.cwd(), ".netlify/server", cleanAsset),
+    cleanAsset && path.resolve(process.cwd(), "build/server", cleanAsset),
+    fallbackRelPath && path.resolve(process.cwd(), fallbackRelPath),
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      return new Uint8Array(fs.readFileSync(p));
+    }
+  }
+  throw new Error(`Missing rasterizer asset: ${fallbackRelPath}`);
+}
+
 async function ensureReady() {
   if (!readyPromise) {
     readyPromise = (async () => {
       const [wasmBuf, fontBuf] = await Promise.all([
-        read(wasmAsset).arrayBuffer(),
-        read(interFontAsset).arrayBuffer(),
+        loadAssetBytes(
+          wasmAsset,
+          "node_modules/@resvg/resvg-wasm/index_bg.wasm",
+        ),
+        loadAssetBytes(interFontAsset, "src/lib/server/fonts/Inter-Black.ttf"),
       ]);
-      fontBytes = new Uint8Array(fontBuf);
+      fontBytes = fontBuf;
       await initWasm(wasmBuf);
     })().catch((err) => {
       readyPromise = null;
