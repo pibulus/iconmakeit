@@ -41,7 +41,10 @@ export function ensureSoulTheme(theme) {
   setColourOwnedExternally(true);
 }
 
-const cleanHex = (s) => String(s || "").split("@")[0].trim();
+const cleanHex = (s) =>
+  String(s || "")
+    .split("@")[0]
+    .trim();
 
 // The colourEngine's per-frame push: "#start,#end" → live stop-color attributes
 // on the mascot's actual gradient stops. Direct, wins over the (now-paused)

@@ -73,9 +73,7 @@ const clamp = (v, lo, hi, d) => {
 };
 const gradientStop = (v) => {
   const s = String(v).trim();
-  const m = s.match(
-    /^(#[0-9a-fA-F]{3,8})(?:@(0(?:\.\d+)?|1(?:\.0+)?))?$/,
-  );
+  const m = s.match(/^(#[0-9a-fA-F]{3,8})(?:@(0(?:\.\d+)?|1(?:\.0+)?))?$/);
   if (!m) return null;
   return m[2] !== undefined ? `${m[1]}@${Number(m[2])}` : m[1];
 };
@@ -158,7 +156,9 @@ export function decodePetConfig(id) {
   }
 
   return {
-    name: [...String(cfg.n || "").replace(/[<>&"']/g, "")].slice(0, 24).join(""),
+    name: [...String(cfg.n || "").replace(/[<>&"']/g, "")]
+      .slice(0, 24)
+      .join(""),
     shape,
     accessories,
     placement,

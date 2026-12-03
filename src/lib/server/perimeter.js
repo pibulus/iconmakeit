@@ -60,7 +60,10 @@ export function getClientIp(event) {
   }
   const xff = h.get("x-forwarded-for");
   if (xff) {
-    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    const parts = xff
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (parts.length) return parts[parts.length - 1];
   }
   return "unknown";
@@ -90,11 +93,17 @@ export function checkRateLimit(key, limit, windowMs) {
 
 /** Reject dangerous SVG XML constructs (XXE, external entities, external hrefs, script tags) before rasterizing. */
 export function isSafeSvg(svg) {
-  if (typeof svg !== "string" || svg.length === 0 || svg.length > 512_000) return false;
+  if (typeof svg !== "string" || svg.length === 0 || svg.length > 512_000)
+    return false;
   if (!svg.includes("<svg")) return false;
   if (/<!(?:DOCTYPE|ENTITY)/i.test(svg)) return false;
   if (/<script\b|<foreignObject\b/i.test(svg)) return false;
-  if (/(?:xlink:)?href\s*=\s*["']\s*(?:https?:|file:|ftp:|javascript:|\/\/)/i.test(svg)) return false;
+  if (
+    /(?:xlink:)?href\s*=\s*["']\s*(?:https?:|file:|ftp:|javascript:|\/\/)/i.test(
+      svg,
+    )
+  )
+    return false;
   if (/url\(\s*["']?\s*(?:https?:|file:|\/\/)/i.test(svg)) return false;
   return true;
 }

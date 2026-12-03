@@ -41,6 +41,8 @@
     tellSoul,
     greetVisitor,
     moodStore,
+    speechStore,
+    speechThinking,
   } from "$lib/soul/soul.js";
 
   export let data; // { config, id } from +page.js
@@ -430,7 +432,11 @@
   <div class="stage">
     <div class="stage-glow" aria-hidden="true"></div>
     <div class="bounce-wrap">
-      <div class="mascot-box" class:has-visitor={!!visitor}>
+      <div
+        class="mascot-box"
+        class:has-visitor={!!visitor}
+        class:has-bubble={!!$speechStore || $speechThinking}
+      >
         <Mascot
           bind:this={mascot}
           character={stageCharacter}
@@ -451,7 +457,7 @@
     </div>
     {#if visitor}
       <div class="visitor-wrap" role="status" aria-live="polite">
-        <div class="visitor-badge">visiting: {visitor.name}</div>
+        <div class="visitor-badge">🐾 {visitor.name}</div>
         <div class="visitor-svg" aria-hidden="true">{@html visitor.svg}</div>
       </div>
     {/if}
@@ -693,9 +699,9 @@
   .bounce-wrap {
     position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
-    padding: 44px 10px 14px;
+    padding: 12px;
     box-sizing: border-box;
     width: 100%;
     height: 100%;
@@ -710,13 +716,20 @@
 
   .mascot-box {
     position: relative;
-    width: 55%;
-    height: 55%;
+    width: 62%;
+    height: 62%;
+    transform-origin: center bottom;
+    transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--sc, 1));
     transition: transform 220ms var(--ease-bounce);
   }
 
   .mascot-box.has-visitor {
-    transform: translateX(-14%);
+    --tx: -14%;
+  }
+
+  .mascot-box.has-bubble {
+    --ty: 10%;
+    --sc: 0.9;
   }
 
   .flayer {
@@ -956,14 +969,15 @@
   }
 
   .visitor-badge {
-    max-width: 100%;
+    width: max-content;
+    max-width: 112px;
     overflow: hidden;
     text-overflow: ellipsis;
     background: var(--color-butter);
     border: 2px solid var(--color-ink);
     border-radius: var(--radius-full);
     padding: 2px 7px;
-    font-size: 0.64rem;
+    font-size: 0.62rem;
     font-weight: var(--fw-heavy);
     color: var(--color-ink);
     white-space: nowrap;
@@ -1033,11 +1047,15 @@
       width: min(300px, 84vw);
     }
     .bounce-wrap {
-      padding: 40px 8px 12px;
+      padding: 10px;
     }
     .mascot-box {
-      width: 53%;
-      height: 53%;
+      width: 60%;
+      height: 60%;
+    }
+    .mascot-box.has-bubble {
+      --ty: 11%;
+      --sc: 0.88;
     }
     .toy-actions {
       display: grid;

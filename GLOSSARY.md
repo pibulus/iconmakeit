@@ -54,7 +54,7 @@ Shared vocabulary for humans and AIs working on this codebase.
 ## Engine & juice
 
 - **Anchors** — per-silhouette accessory fit points (headTop/faceCenter/chin)
-  + head-width scale; measured live via getBBox (studio) or shapeBBox (server).
+  - head-width scale; measured live via getBBox (studio) or shapeBBox (server).
 - **Hat lag** — accessories' secondary motion (they sway a beat behind the body).
 - **Directional squish** — poke a side, he leans away, squash pinned at the base.
 - **Boop** — the side-pitched squishy poke sound (boopL/boopR).

@@ -584,8 +584,7 @@ export function tellSoul(text) {
   const learnedKey = captureAnswer(text);
   if (learnedKey) {
     const slot = SLOTS.find((s) => s.key === learnedKey);
-    if (slot)
-      keepMoment(`learned ${slot.label} ${text.slice(0, 40)}`);
+    if (slot) keepMoment(`learned ${slot.label} ${text.slice(0, 40)}`);
   }
   say("talk", text);
 }

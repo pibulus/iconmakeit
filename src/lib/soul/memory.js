@@ -139,7 +139,11 @@ export const memory = {
     try {
       localStorage.setItem(
         scopedKey(STORE_KEY),
-        JSON.stringify({ W: this.W, VAL: this.VAL, lastDecay: this._lastDecay }),
+        JSON.stringify({
+          W: this.W,
+          VAL: this.VAL,
+          lastDecay: this._lastDecay,
+        }),
       );
     } catch {
       /* ignore */

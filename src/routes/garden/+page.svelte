@@ -798,8 +798,9 @@
       height: 48px;
     }
     .critter-tag {
-      max-width: 60px;
-      padding: 1px 4px;
+      max-width: 66px;
+      padding: 1px 5px;
+      font-size: 0.59rem;
     }
   }
 

@@ -378,7 +378,10 @@ export async function POST(event) {
   const rawMax = Number(body?.max_tokens);
   const maxTokens = Math.min(
     200,
-    Math.max(16, Math.round(Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 130)),
+    Math.max(
+      16,
+      Math.round(Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 130),
+    ),
   );
   const rawTemp = Number(body?.temperature);
   const temperature = Number.isFinite(rawTemp)

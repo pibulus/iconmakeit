@@ -1,6 +1,6 @@
 // ===================================================================
 // petRenderSvg.js — pure SVG builders for /pet/<id>/icon-<size>.png
-// and /pet/<id>/og-image.png (square -70 -140 1164 1164 viewBox fits hats).
+// and /pet/<id>/og-image.png (square -90 -175 1204 1204 viewBox fits hats).
 // ===================================================================
 
 import { buildShapeContract, shapeBBox } from "$lib/shapeEngine.js";
@@ -15,7 +15,7 @@ import { iconThemes } from "$lib/mascotThemes.js";
 import ghostSvgRaw from "$lib/components/mascot/art/ghost.svg?raw";
 
 const INK = "#1e1714";
-const SQUARE_VB = "-70 -140 1164 1164";
+const SQUARE_VB = "-90 -175 1204 1204";
 
 export function stopsForConfig(cfg) {
   const t = iconThemes[cfg.theme] || iconThemes.purple;
@@ -73,7 +73,7 @@ export function ghostToRender(stops, opts = {}) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${SQUARE_VB}" width="1024" height="1024">
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">${stopEls}</linearGradient></defs>
-  <rect x="-70" y="-140" width="1164" height="1164" fill="${cream}"/>
+  <rect x="-90" y="-175" width="1204" height="1204" fill="${cream}"/>
   <path d="${dOf("mascot-background")}" fill="url(#g)"/>
   <path d="${dOf("mascot-body-path")}" fill="${INK}"/>
   <path d="${dOf("mascot-eye-left-path")}" fill="${INK}"/>
@@ -101,7 +101,7 @@ export function petSvgForConfig(cfg) {
       .replace(/viewBox="0 0 1024 1024"/i, `viewBox="${SQUARE_VB}"`)
       .replace(
         /<rect width="1024" height="1024" fill="([^"]*)"\s*\/>/i,
-        '<rect x="-70" y="-140" width="1164" height="1164" fill="$1"/>',
+        '<rect x="-90" y="-175" width="1204" height="1204" fill="$1"/>',
       );
   }
   return raw;
@@ -129,8 +129,10 @@ function layoutOgName(rawName) {
       break;
     }
   }
-  const line1 = chars.slice(0, splitAt).join("").trim() || chars.slice(0, mid).join("");
-  const line2 = chars.slice(splitAt).join("").trim() || chars.slice(mid).join("");
+  const line1 =
+    chars.slice(0, splitAt).join("").trim() || chars.slice(0, mid).join("");
+  const line2 =
+    chars.slice(splitAt).join("").trim() || chars.slice(mid).join("");
   const size = len <= 19 ? 40 : 32;
   return {
     lines: [line1, line2].filter(Boolean),

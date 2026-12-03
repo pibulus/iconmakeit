@@ -9,11 +9,7 @@
   "orientation": "any",
   "background_color": "#fff9ee",
   "theme_color": "#fff9ee",
-  "categories": [
-    "graphics",
-    "design",
-    "utilities"
-  ],
+  "categories": ["graphics", "design", "utilities"],
   "icons": [
     {
       "src": "/icon-192.png",

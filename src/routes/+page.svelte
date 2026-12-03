@@ -36,7 +36,14 @@
   import { play, playBoop, playMutate, playHatch } from "$lib/soundService.js";
   import SoulStage from "$lib/soul/SoulStage.svelte";
   import SoulBubble from "$lib/soul/SoulBubble.svelte";
-  import { alive, moodStore, pokeSoul, feedSoul } from "$lib/soul/soul.js";
+  import {
+    alive,
+    moodStore,
+    speechStore,
+    speechThinking,
+    pokeSoul,
+    feedSoul,
+  } from "$lib/soul/soul.js";
   import { imageColour } from "$lib/imageColour.js";
 
   function handleShuffle() {
@@ -389,7 +396,10 @@
            The alive-mode fx engine finds these by class — no prop threading. -->
       <div class="bounce-wrap">
         {#key stageKey}
-          <div class="mascot-box">
+          <div
+            class="mascot-box"
+            class:has-bubble={!!$speechStore || $speechThinking}
+          >
             <Mascot
               bind:this={mascot}
               character={stageCharacter}
@@ -590,9 +600,9 @@
   .bounce-wrap {
     position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
-    padding: 44px 10px 14px;
+    padding: 12px;
     box-sizing: border-box;
     width: 100%;
     height: 100%;
@@ -606,8 +616,13 @@
 
   .mascot-box {
     position: relative;
-    width: 55%;
-    height: 55%;
+    width: 62%;
+    height: 62%;
+    transform-origin: center bottom;
+    transition: transform 220ms var(--ease-bounce);
+  }
+  .mascot-box.has-bubble {
+    transform: translateY(10%) scale(0.9);
   }
 
   /* ── Floater layer — words/kaomoji/glitch drift in a ring around the body.
@@ -795,11 +810,14 @@
       width: min(300px, 82vw);
     }
     .bounce-wrap {
-      padding: 40px 8px 12px;
+      padding: 10px;
     }
     .mascot-box {
-      width: 53%;
-      height: 53%;
+      width: 60%;
+      height: 60%;
+    }
+    .mascot-box.has-bubble {
+      transform: translateY(11%) scale(0.88);
     }
     .panel-col {
       position: static;
