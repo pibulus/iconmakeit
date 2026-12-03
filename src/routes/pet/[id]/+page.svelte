@@ -411,7 +411,7 @@
   <div class="stage">
     <div class="stage-glow" aria-hidden="true"></div>
     <div class="bounce-wrap">
-      <div class="mascot-box">
+      <div class="mascot-box" class:has-visitor={!!visitor}>
         <Mascot
           bind:this={mascot}
           character={stageCharacter}
@@ -613,6 +613,8 @@
 
   .pet-name {
     margin: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     font-size: 1.5rem;
     font-weight: var(--fw-heavy);
     color: var(--color-ink);
@@ -674,7 +676,7 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    padding-bottom: 18px;
+    padding: 44px 10px 14px;
     box-sizing: border-box;
     width: 100%;
     height: 100%;
@@ -689,8 +691,13 @@
 
   .mascot-box {
     position: relative;
-    width: 64%;
-    height: 64%;
+    width: 55%;
+    height: 55%;
+    transition: transform 220ms var(--ease-bounce);
+  }
+
+  .mascot-box.has-visitor {
+    transform: translateX(-14%);
   }
 
   .flayer {
@@ -787,6 +794,10 @@
     gap: var(--sp-2);
     flex-wrap: wrap;
     justify-content: center;
+  }
+
+  .toy-actions :global(.btn) {
+    min-height: 44px;
   }
 
   .pill-active {
@@ -912,10 +923,10 @@
 
   .visitor-wrap {
     position: absolute;
-    right: 10px;
+    right: 8px;
     bottom: 10px;
-    width: 28%;
-    max-width: 108px;
+    width: 25%;
+    max-width: 96px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -926,11 +937,14 @@
   }
 
   .visitor-badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     background: var(--color-butter);
     border: 2px solid var(--color-ink);
     border-radius: var(--radius-full);
-    padding: 2px 8px;
-    font-size: 0.66rem;
+    padding: 2px 7px;
+    font-size: 0.64rem;
     font-weight: var(--fw-heavy);
     color: var(--color-ink);
     white-space: nowrap;
@@ -1000,11 +1014,16 @@
       width: min(300px, 84vw);
     }
     .bounce-wrap {
-      padding-bottom: 14px;
+      padding: 40px 8px 12px;
     }
     .mascot-box {
-      width: 62%;
-      height: 62%;
+      width: 53%;
+      height: 53%;
+    }
+    .toy-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
     }
   }
 </style>

@@ -143,15 +143,24 @@ export function loadCustomGardenPets() {
   }
 }
 
-export function loadGardenPets() {
+export function loadGardenPets(maxTotal = Infinity) {
   const seen = new Set();
-  const out = [];
-  for (const pet of [...loadCustomGardenPets(), ...GANG_CRITTERS]) {
+  const gang = [];
+  for (const pet of GANG_CRITTERS) {
     if (!pet?.id || seen.has(pet.id)) continue;
     seen.add(pet.id);
-    out.push(pet);
+    gang.push(pet);
   }
-  return out;
+  const custom = [];
+  for (const pet of loadCustomGardenPets()) {
+    if (!pet?.id || seen.has(pet.id)) continue;
+    seen.add(pet.id);
+    custom.push(pet);
+  }
+  const customLimit = Number.isFinite(maxTotal)
+    ? Math.max(0, maxTotal - gang.length)
+    : custom.length;
+  return [...gang, ...custom.slice(0, customLimit)];
 }
 
 export function saveGardenPet(id, name = "") {

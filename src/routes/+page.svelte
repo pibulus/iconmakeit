@@ -501,10 +501,9 @@
     display: flex;
     gap: var(--sp-5); /* 24px */
     min-height: 100dvh;
-    height: 100dvh;
     padding: var(--sp-5); /* 24px */
     box-sizing: border-box;
-    align-items: stretch;
+    align-items: flex-start;
     background:
       radial-gradient(
         1200px 600px at 18% 0%,
@@ -523,13 +522,13 @@
   .stage-wrap {
     flex: 1 1 auto;
     min-width: 0;
-    min-height: 0;
-    overflow-y: auto;
+    min-height: calc(100dvh - 2 * var(--sp-5));
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--sp-4); /* 16px */
     padding: var(--sp-3) var(--sp-4);
+    box-sizing: border-box;
   }
   .stage-wrap > :global(:first-child) {
     margin-top: auto;
@@ -593,7 +592,7 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    padding-bottom: 18px;
+    padding: 44px 10px 14px;
     box-sizing: border-box;
     width: 100%;
     height: 100%;
@@ -607,8 +606,8 @@
 
   .mascot-box {
     position: relative;
-    width: 64%;
-    height: 64%;
+    width: 55%;
+    height: 55%;
   }
 
   /* ── Floater layer — words/kaomoji/glitch drift in a ring around the body.
@@ -631,13 +630,6 @@
       0 0 4px var(--ds-bg, #f6f2fc),
       0 0 4px var(--ds-bg, #f6f2fc);
     animation: floatlife var(--life, 2000ms) ease-out forwards;
-  }
-  .flayer :global(.float.speech) {
-    font-size: 14px;
-    max-width: 180px;
-    text-align: center;
-    color: var(--color-ink, #1a1410);
-    line-height: 1.25;
   }
   .flayer :global(.float.emote) {
     font-size: 19px;
@@ -727,7 +719,9 @@
   .panel-col {
     flex: 0 0 352px; /* 352 = 22 × 16 — tighter for better stage/panel ratio */
     width: 352px;
-    height: 100%;
+    position: sticky;
+    top: var(--sp-5);
+    height: calc(100dvh - 2 * var(--sp-5));
     min-height: 0;
   }
 
@@ -793,6 +787,7 @@
       gap: var(--sp-4);
     }
     .stage-wrap {
+      min-height: 0;
       padding: var(--sp-2) 0;
       gap: var(--sp-3); /* 12px */
     }
@@ -800,13 +795,14 @@
       width: min(300px, 82vw);
     }
     .bounce-wrap {
-      padding-bottom: 14px;
+      padding: 40px 8px 12px;
     }
     .mascot-box {
-      width: 62%;
-      height: 62%;
+      width: 53%;
+      height: 53%;
     }
     .panel-col {
+      position: static;
       flex: 1 1 auto;
       width: 100%;
       height: auto;

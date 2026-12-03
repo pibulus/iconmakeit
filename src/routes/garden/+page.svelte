@@ -43,6 +43,7 @@
   let critters = [];
   let selectedId = "";
   let positions = {}; // id -> { x: number (pct), y: number (pct), flip: number }
+  let homePositions = {}; // id -> { x: number (pct), y: number (pct) }
   let hopping = {}; // id -> { sym: string }
   let activeSpeech = null; // { petId, text, id }
   let showSnacks = false;
@@ -68,15 +69,31 @@
 
   function layoutInitialPositions(list) {
     const next = {};
-    const n = Math.max(1, list.length);
+    const home = {};
+    const n = list.length;
+    if (!n) {
+      homePositions = {};
+      positions = {};
+      return;
+    }
+    const topCount = Math.ceil(n / 2);
+    const botCount = n - topCount;
     list.forEach((pet, i) => {
-      const col = (i + 0.5) / n;
+      const inTop = i < topCount;
+      const count = inTop ? topCount : botCount;
+      const col = inTop ? i : i - topCount;
+      const startX = inTop ? 10 : 12;
+      const x =
+        count <= 1 ? 50 : startX + (col / (count - 1)) * 78;
+      const y = inTop ? 56 : 83;
+      home[pet.id] = { x, y };
       next[pet.id] = {
-        x: Math.round(12 + col * 76 + (Math.random() - 0.5) * 6),
-        y: Math.round(46 + (i % 2 === 0 ? 4 : 20) + (Math.random() - 0.5) * 8),
+        x: Math.round(x * 10) / 10,
+        y: Math.round(y * 10) / 10,
         flip: i % 2 === 0 ? 1 : -1,
       };
     });
+    homePositions = home;
     positions = next;
   }
 
@@ -85,25 +102,29 @@
     const pick = critters[(Math.random() * critters.length) | 0];
     if (!pick) return;
     const prev = positions[pick.id] || { x: 50, y: 58, flip: 1 };
-    let nx = Math.max(12, Math.min(88, prev.x + (Math.random() - 0.5) * 26));
-    let ny = Math.max(46, Math.min(82, prev.y + (Math.random() - 0.5) * 18));
-    // Gentle personal-space push away from neighbours
+    const home = homePositions[pick.id] || prev;
+    const nx = Math.max(
+      10,
+      Math.min(90, home.x + (Math.random() - 0.5) * 2.8),
+    );
+    const ny = Math.max(
+      54,
+      Math.min(86, home.y + (Math.random() - 0.5) * 4.4),
+    );
+    // Guarantee non-overlapping meadow grid slots even on 390px mobile
     for (const other of critters) {
       if (other.id === pick.id) continue;
       const op = positions[other.id];
       if (!op) continue;
-      const dx = nx - op.x;
-      const dy = ny - op.y;
-      if (Math.hypot(dx, dy) < 16) {
-        nx = Math.max(12, Math.min(88, nx + (dx >= 0 ? 12 : -12)));
-        ny = Math.max(46, Math.min(82, ny + (dy >= 0 ? 8 : -8)));
+      if (Math.abs(nx - op.x) < 16.5 && Math.abs(ny - op.y) < 22) {
+        return;
       }
     }
     positions = {
       ...positions,
       [pick.id]: {
-        x: Math.round(nx),
-        y: Math.round(ny),
+        x: Math.round(nx * 10) / 10,
+        y: Math.round(ny * 10) / 10,
         flip: nx < prev.x ? -1 : 1,
       },
     };
@@ -248,19 +269,22 @@
 
   function benchCustomPet(pet) {
     removeGardenPet(pet.id);
-    critters = loadGardenPets().slice(0, 10);
+    const byId = new Map(critters.map((c) => [c.id, c.svg]));
+    critters = loadGardenPets(10).map((p, i) => ({
+      ...p,
+      svg: byId.get(p.id) || petTransparentSvg(p.config, `g-${i}`),
+    }));
+    layoutInitialPositions(critters);
     if (!critters.some((c) => c.id === selectedId)) {
       selectedId = critters[0]?.id || "";
     }
   }
 
   onMount(() => {
-    critters = loadGardenPets()
-      .slice(0, 10)
-      .map((p, i) => ({
-        ...p,
-        svg: petTransparentSvg(p.config, `g-${i}`),
-      }));
+    critters = loadGardenPets(10).map((p, i) => ({
+      ...p,
+      svg: petTransparentSvg(p.config, `g-${i}`),
+    }));
     selectedId = critters[0]?.id || "";
     layoutInitialPositions(critters);
     wanderTimer = setInterval(wanderStep, 2600);
@@ -294,7 +318,7 @@
     </a>
     <div class="head-title">
       <h1>🌿 Chao Garden</h1>
-      <p>The Gang plus every friend you hatch</p>
+      <p>The Gang plus your newest hatched friends</p>
     </div>
     <button
       type="button"
@@ -324,13 +348,9 @@
     {/if}
 
     {#if activeSpeech}
-      {@const speakerPos = positions[activeSpeech.petId] || { x: 50, y: 58 }}
-      <div
-        class="garden-bubble"
-        role="status"
-        aria-live="polite"
-        style="left:clamp(22%, {speakerPos.x}%, 78%);top:max(56px, calc({speakerPos.y}% - 58px))"
-      >
+      {@const speaker = critters.find((c) => c.id === activeSpeech.petId)}
+      <div class="garden-bubble" role="status" aria-live="polite">
+        <span class="bubble-who">{speaker?.name || "friend"}:</span>
         {activeSpeech.text}
       </div>
     {/if}
@@ -342,6 +362,7 @@
         type="button"
         class="critter-spot"
         class:selected={selectedId === pet.id}
+        class:speaking={activeSpeech?.petId === pet.id}
         class:is-hopping={!!hop}
         style="left:{pos.x}%;top:{pos.y}%;--flip:{pos.flip}"
         on:click={() => tapCritter(pet)}
@@ -481,7 +502,7 @@
     border-radius: var(--radius-2xl);
     border: var(--border-stage) solid var(--color-ink);
     box-shadow: var(--shadow-stage);
-    overflow: hidden;
+    overflow: clip;
     background: var(--color-white);
   }
 
@@ -515,7 +536,7 @@
 
   .meadow-grass {
     position: absolute;
-    inset: 42% -6% -8% -6%;
+    inset: 42% 0 0 0;
     border-top: 3px solid var(--color-ink);
     border-radius: 50% 50% 0 0 / 28px 28px 0 0;
     background: linear-gradient(180deg, #daf0da 0%, #c4e4c7 100%);
@@ -544,9 +565,13 @@
 
   .garden-bubble {
     position: absolute;
-    transform: translate(-50%, -100%);
+    top: 12px;
+    left: 14px;
+    right: 92px;
+    margin: 0 auto;
+    width: fit-content;
     z-index: 20;
-    max-width: min(260px, 76%);
+    max-width: min(380px, 100%);
     padding: 7px 12px;
     border-radius: var(--radius-md);
     border: 2.5px solid var(--color-ink);
@@ -558,6 +583,10 @@
     text-align: center;
     box-shadow: 0 3px 0 0 var(--color-ink);
     pointer-events: none;
+  }
+
+  .bubble-who {
+    font-weight: var(--fw-heavy);
   }
 
   .critter-spot {
@@ -599,6 +628,9 @@
   }
 
   .critter-tag {
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 1px 7px;
     border-radius: var(--radius-full);
     background: var(--color-white);
@@ -609,7 +641,8 @@
     white-space: nowrap;
   }
 
-  .critter-spot.selected .critter-tag {
+  .critter-spot.selected .critter-tag,
+  .critter-spot.speaking .critter-tag {
     background: var(--color-butter);
   }
 
@@ -723,12 +756,16 @@
 
   @media (max-width: 520px) {
     .critter-spot {
-      width: 64px;
-      min-height: 70px;
+      width: 56px;
+      min-height: 62px;
     }
     .critter-sprite {
-      width: 54px;
-      height: 54px;
+      width: 48px;
+      height: 48px;
+    }
+    .critter-tag {
+      max-width: 60px;
+      padding: 1px 4px;
     }
   }
 

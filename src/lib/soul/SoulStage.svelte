@@ -12,7 +12,6 @@
     zapChaos,
     feedSnack,
   } from "./soul.js";
-  import { soundEnabled, toggleSound } from "$lib/soundService.js";
   import { SNACKS, getDailySpecialSnack } from "./snacks.js";
   import { readWorld } from "./worldSense.js";
   import BrainDrawer from "./BrainDrawer.svelte";
@@ -36,71 +35,64 @@
   });
 </script>
 
-<!-- control rows: life toggle + slotted studio buttons + mood/sound/snack/zap -->
+<!-- control rows: life toggle + slotted studio buttons, then alive controls -->
 <div class="soul-bar">
-  <button
-    type="button"
-    class="btn btn-magic"
-    on:click={toggleLife}
-    aria-pressed={$alive}
-  >
-    {#if $alive}
-      <span aria-hidden="true">😴</span> Put to sleep
-    {:else}
-      <span aria-hidden="true">✨</span> Bring to life
-    {/if}
-  </button>
+  <div class="soul-row">
+    <button
+      type="button"
+      class="btn btn-magic"
+      on:click={toggleLife}
+      aria-pressed={$alive}
+    >
+      {#if $alive}
+        <span aria-hidden="true">😴</span> Put to sleep
+      {:else}
+        <span aria-hidden="true">✨</span> Bring to life
+      {/if}
+    </button>
 
-  <slot />
+    <slot />
+  </div>
 
   {#if $alive && $moodStore}
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm mood-chip"
-      class:active={showBrain}
-      on:click={() => {
-        showBrain = !showBrain;
-        if (showBrain) showSnacks = false;
-      }}
-      aria-pressed={showBrain}
-      aria-label="Mood and almanac"
-      title="Peek inside their head"
-    >
-      <span aria-hidden="true">🧠</span>
-      {$moodStore.name}
-    </button>
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm"
-      class:active={showSnacks}
-      on:click={() => {
-        showSnacks = !showSnacks;
-        if (showSnacks) showBrain = false;
-      }}
-      aria-pressed={showSnacks}
-    >
-      <span aria-hidden="true">🥟</span> Feed snack
-    </button>
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm"
-      on:click={zapChaos}
-      title="Trigger a goblin obsession spiral"
-    >
-      <span aria-hidden="true">⚡</span> Zap chaos
-    </button>
+    <div class="soul-row soul-row-alive">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm mood-chip"
+        class:active={showBrain}
+        on:click={() => {
+          showBrain = !showBrain;
+          if (showBrain) showSnacks = false;
+        }}
+        aria-pressed={showBrain}
+        aria-label="Mood and almanac"
+        title="Peek inside their head"
+      >
+        <span aria-hidden="true">🧠</span>
+        {$moodStore.name}
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        class:active={showSnacks}
+        on:click={() => {
+          showSnacks = !showSnacks;
+          if (showSnacks) showBrain = false;
+        }}
+        aria-pressed={showSnacks}
+      >
+        <span aria-hidden="true">🥟</span> Feed snack
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        on:click={zapChaos}
+        title="Trigger a goblin obsession spiral"
+      >
+        <span aria-hidden="true">⚡</span> Zap chaos
+      </button>
+    </div>
   {/if}
-
-  <button
-    type="button"
-    class="btn btn-ghost btn-sm sound-chip"
-    on:click={toggleSound}
-    aria-pressed={$soundEnabled}
-    aria-label={$soundEnabled ? "Mute sounds" : "Enable sounds"}
-    title={$soundEnabled ? "Sound on" : "Sound muted"}
-  >
-    {$soundEnabled ? "🔊" : "🔇"}
-  </button>
 </div>
 
 <!-- talk to them — only while alive -->
@@ -146,10 +138,22 @@
 <style>
   .soul-bar {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+  }
+
+  .soul-row {
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--sp-2);
     flex-wrap: wrap;
+  }
+
+  .soul-row-alive :global(.btn) {
+    min-height: 44px;
   }
 
   .mood-chip {
@@ -162,12 +166,6 @@
     border-color: var(--color-ink);
     color: var(--color-ink);
     background: var(--color-purple-mist);
-  }
-
-  .sound-chip {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 var(--sp-2);
   }
 
   .talk {

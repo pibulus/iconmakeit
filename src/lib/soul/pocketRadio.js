@@ -43,7 +43,7 @@ export const RADIO_CHANNELS = [
 export const radioState = writable({
   playing: false,
   channelId: "musicbox",
-  nowPlaying: "Garden Music Box",
+  nowPlaying: "0kb pentatonic chime",
   error: "",
 });
 

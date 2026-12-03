@@ -93,20 +93,22 @@
 <style>
   .bubble {
     position: absolute;
-    left: 50%;
-    top: 8px;
-    transform: translateX(-50%);
-    max-width: min(88%, 320px);
-    padding: 6px 13px;
+    left: 0;
+    right: 0;
+    top: 6px;
+    margin: 0 auto;
+    width: fit-content;
+    max-width: min(90%, 340px);
+    padding: 5px 12px;
     background: var(--color-cream);
     color: var(--color-ink);
     border: var(--border-chip) solid var(--color-ink);
     border-radius: var(--radius-lg);
     box-shadow: 0 3px 0 0 var(--color-ink);
     font-family: inherit;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-weight: var(--fw-body);
-    line-height: 1.3;
+    line-height: 1.28;
     text-align: center;
     z-index: 12;
     animation: bubble-pop 0.22s var(--ease-bounce);
@@ -119,7 +121,7 @@
   }
 
   .bubble:hover {
-    transform: translateX(-50%) translateY(-1px);
+    transform: translateY(-1px);
   }
 
   .bubble.pinned {
@@ -205,19 +207,19 @@
   @keyframes bubble-pop {
     from {
       opacity: 0;
-      transform: translateX(-50%) scale(0.84);
+      transform: scale(0.84);
     }
     to {
       opacity: 1;
-      transform: translateX(-50%) scale(1);
+      transform: scale(1);
     }
   }
 
   @media (max-width: 820px) {
     .bubble {
-      top: 6px;
-      max-width: 90%;
-      padding: 5px 11px;
+      top: 5px;
+      max-width: 92%;
+      padding: 5px 10px;
       font-size: 0.78rem;
     }
   }

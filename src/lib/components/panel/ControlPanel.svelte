@@ -764,7 +764,7 @@
   }
   .swatch input[type="color"] {
     width: 48px;
-    height: 40px;
+    height: 44px;
     border: 2px solid var(--color-ink, #2b2440);
     border-radius: var(--radius-md, 12px);
     padding: 2px;
