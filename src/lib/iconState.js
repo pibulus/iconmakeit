@@ -26,7 +26,7 @@
 
 import { writable } from "svelte/store";
 import { buildShapeContract, BASE_SHAPES, SHAPE_ORDER } from "./shapeEngine.js";
-import { getAccessoryNames } from "./components/mascot/index.js";
+import { getAccessoriesBySlot } from "./components/mascot/accessories.js";
 import { iconThemes } from "./mascotThemes.js";
 import { onShuffle as rerollSoul } from "./soul/statSheet.js";
 
@@ -150,117 +150,122 @@ export function resetState() {
   iconState.set(createInitialState());
 }
 
-// --- shuffle ---------------------------------------------------------------
+// --- curated gremlin roller ------------------------------------------------
 const rand = (n) => Math.floor(Math.random() * n);
 const pick = (arr) => arr[rand(arr.length)];
 const rng = (lo, hi) => lo + Math.random() * (hi - lo);
 
-/**
- * Surprise me — randomize a fresh little guy: a random shape base + morph params,
- * a random gradient, and 0–2 random accessories with a slight placement jiggle.
- * Stays inside sane ranges so the result is always cute, never broken.
- */
-export function shuffleState() {
-  const base = pick(SHAPE_ORDER);
-  const def = BASE_SHAPES[base] ?? BASE_SHAPES.round;
-  const shape = {
-    base,
-    kind: def.kind ?? "super",
-    roundness: +rng(0, 1).toFixed(2),
-    squish: +rng(0.32, 0.68).toFixed(2), // avoid extreme stretch
-    wonk: +rng(0, 0.7).toFixed(2),
-    points: 4 + rand(4), // 4–7 for stars (ignored by other kinds)
-    // expressive but not silly: keep eyes near-default with a little character
-    eyes: {
-      size: +rng(0.4, 0.7).toFixed(2),
-      width: +rng(0.35, 0.7).toFixed(2),
-      slant: +rng(0.3, 0.7).toFixed(2),
-      spacing: +rng(0.35, 0.65).toFixed(2),
-    },
-  };
+// Curated cute accessory pairings (guaranteed zero hat collisions + instant character)
+const CURATED_OUTFITS = [
+  ["wizard-hat", "fang-smile"],
+  ["top-hat", "monocle"],
+  ["fedora", "pipe"],
+  ["crown"],
+  ["beanie", "fang-smile"],
+  ["party-hat"],
+  ["bowler", "moustache"],
+  ["head-mirror"],
+  ["cap", "pipe"],
+  ["floppy-hat"],
+  ["sombrero", "moustache"],
+  ["pirate-patch", "beanie"],
+  ["monocle", "moustache"],
+  ["crown", "fang-smile"],
+  ["wizard-hat", "pipe"],
+  ["top-hat", "moustache"],
+];
 
-  const themeNames = Object.keys(iconThemes);
-  const accNames = getAccessoryNames().filter((n) => n !== "none");
-  // 0–2 distinct accessories
-  const count = rand(3);
-  const accessories = [];
-  const pool = [...accNames];
-  for (let i = 0; i < count && pool.length; i++) {
-    accessories.push(pool.splice(rand(pool.length), 1)[0]);
+function pickCuratedAccessories() {
+  // 65% curated winning combo, 35% fresh slot-aware combo (max 1 hat + optional eye/mouth)
+  if (Math.random() < 0.65) {
+    return [...pick(CURATED_OUTFITS)];
   }
-
-  patchState({
-    shape,
-    contractSvg: buildShapeContract(shape),
-    renderSvg: null,
-    source: null,
-    theme: pick(themeNames),
-    customGradient: null,
-    accessories,
-    accessoryScale: +rng(0.85, 1.2).toFixed(2),
-    accessoryX: Math.round(rng(-40, 40)),
-    accessoryY: Math.round(rng(-30, 30)),
-    accessoryRotate: Math.round(rng(-12, 12)),
-  });
-
-  // Re-shuffle = reincarnation: roll a brand-new standing soul (interest +
-  // leanings) to go with the new body. (Pure localStorage write; no circular
-  // dep — statSheet.js imports nothing.)
-  rerollSoul();
+  const hats = getAccessoriesBySlot("hat");
+  const eyes = getAccessoriesBySlot("eye");
+  const mouths = getAccessoriesBySlot("mouth");
+  const out = [];
+  if (hats.length && Math.random() < 0.85) out.push(pick(hats));
+  const rollExtra = Math.random();
+  if (rollExtra < 0.35 && mouths.length) {
+    out.push(pick(mouths));
+  } else if (rollExtra < 0.58 && eyes.length) {
+    out.push(pick(eyes));
+  }
+  return out;
 }
 
 /**
- * Gremlinize — maximum harmless chaos: pushes wonkiness, wild eye proportions,
- * stacks 2–3 accessories at a jaunty angle, and rolls a fresh soul.
+ * Roll a fresh, lovable pocket gremlin — expressive silhouette, curated
+ * non-colliding accessories seated squarely on their anchors (x/y/rotate = 0
+ * so hats, monocles, pipes, and fangs land right where they belong!).
  */
-export function gremlinizeState() {
+export function rollGremlin() {
+  const themeNames = Object.keys(iconThemes);
+  const accessories = pickCuratedAccessories();
+  const theme = pick(themeNames);
+
+  // Occasionally roll the classic TalkType ghost (12% chance)
+  if (Math.random() < 0.12) {
+    patchState({
+      character: "ghost",
+      shape: null,
+      contractSvg: null,
+      renderSvg: null,
+      source: null,
+      theme,
+      customGradient: null,
+      accessories,
+      accessoryScale: 1,
+      accessoryX: 0,
+      accessoryY: 0,
+      accessoryRotate: 0,
+    });
+    rerollSoul();
+    return;
+  }
+
   const base = pick(SHAPE_ORDER);
   const def = BASE_SHAPES[base] ?? BASE_SHAPES.round;
-  const wideEyed = Math.random() < 0.5;
+  const expressive = Math.random() < 0.45;
   const shape = {
     base,
     kind: def.kind ?? "super",
-    roundness: +rng(0.05, 0.95).toFixed(2),
-    squish: +rng(0.24, 0.78).toFixed(2),
-    wonk: +rng(0.55, 0.96).toFixed(2),
-    points: 3 + rand(6),
-    eyes: wideEyed
+    roundness: +rng(0.18, 0.96).toFixed(2),
+    squish: +rng(0.36, 0.66).toFixed(2),
+    wonk: +rng(0.12, 0.72).toFixed(2),
+    points: 5 + rand(3), // 5–7 points for stars
+    eyes: expressive
       ? {
-          size: +rng(0.75, 0.98).toFixed(2),
-          width: +rng(0.45, 0.85).toFixed(2),
-          slant: +rng(0.15, 0.85).toFixed(2),
-          spacing: +rng(0.68, 0.94).toFixed(2),
+          size: +rng(0.46, 0.72).toFixed(2),
+          width: +rng(0.42, 0.66).toFixed(2),
+          slant: +rng(0.34, 0.66).toFixed(2),
+          spacing: +rng(0.4, 0.62).toFixed(2),
         }
       : {
-          size: +rng(0.22, 0.42).toFixed(2),
-          width: +rng(0.45, 0.9).toFixed(2),
-          slant: +rng(0.12, 0.88).toFixed(2),
-          spacing: +rng(0.22, 0.55).toFixed(2),
+          size: +rng(0.44, 0.6).toFixed(2),
+          width: +rng(0.44, 0.58).toFixed(2),
+          slant: +rng(0.42, 0.58).toFixed(2),
+          spacing: +rng(0.44, 0.58).toFixed(2),
         },
   };
 
-  const themeNames = Object.keys(iconThemes);
-  const accNames = getAccessoryNames().filter((n) => n !== "none");
-  const count = 2 + rand(2); // 2 or 3 accessories
-  const accessories = [];
-  const pool = [...accNames];
-  for (let i = 0; i < count && pool.length; i++) {
-    accessories.push(pool.splice(rand(pool.length), 1)[0]);
-  }
-
   patchState({
     shape,
     contractSvg: buildShapeContract(shape),
     renderSvg: null,
     source: null,
-    theme: pick(themeNames),
+    theme,
     customGradient: null,
     accessories,
-    accessoryScale: +rng(0.88, 1.3).toFixed(2),
-    accessoryX: Math.round(rng(-55, 55)),
-    accessoryY: Math.round(rng(-42, 32)),
-    accessoryRotate: Math.round(rng(-22, 22)),
+    accessoryScale: 1,
+    accessoryX: 0,
+    accessoryY: 0,
+    accessoryRotate: 0,
   });
 
   rerollSoul();
 }
+
+// Backwards-compatible aliases for any caller referencing the old names
+export const shuffleState = rollGremlin;
+export const gremlinizeState = rollGremlin;

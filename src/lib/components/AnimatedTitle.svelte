@@ -2,7 +2,8 @@
   import { AppSuffix } from "$lib/components/ui";
 
   export let title = "iconmakeit";
-  export let subtitle = "Draw it, drop it, dress it up. Ship a whole icon set in a minute flat.";
+  export let subtitle =
+    "Roll a pocket gremlin, drag on a hat, ship a whole icon set.";
   export let showAppSuffix = true;
 
   $: titleCharacters = Array.from(title);

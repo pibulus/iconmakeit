@@ -27,7 +27,6 @@
     setShape,
     setCharacter,
     setAccessories,
-    setAccessoryScale,
     setAccessoryPlacement,
     setTheme,
     setCustomGradient,
@@ -193,7 +192,21 @@
     const grew = (next?.length ?? 0) > ($iconState.accessories?.length ?? 0);
     play(grew ? "on" : "off");
     setAccessories(next);
+    if (!next?.length) {
+      setAccessoryPlacement({
+        accessoryScale: 1,
+        accessoryX: 0,
+        accessoryY: 0,
+        accessoryRotate: 0,
+      });
+    }
   }
+
+  $: placementAdjusted =
+    Math.abs($iconState.accessoryX) > 1 ||
+    Math.abs($iconState.accessoryY) > 1 ||
+    Math.abs($iconState.accessoryScale - 1) > 0.015 ||
+    Math.abs($iconState.accessoryRotate) > 0.5;
 
   // --- custom gradient (Contributor perk) ------------------------------------
   const CUSTOM_THEME = "__custom__";
@@ -222,11 +235,12 @@
   // Accessories: stackable, so drop the "none" entry (empty selection = bare).
   // Each chip shows the accessory art itself over a faint head disc for context.
   const FACE_BOXES = {
-    monocle: "340 330 460 460",
-    moustache: "270 500 484 320",
-    "fang-smile": "310 530 404 280",
-    pipe: "410 470 520 380",
-    "head-mirror": "260 220 520 420",
+    "pirate-patch": "210 280 560 400",
+    monocle: "420 310 430 420",
+    moustache: "260 510 504 280",
+    "fang-smile": "310 510 404 260",
+    pipe: "420 460 490 360",
+    "head-mirror": "230 90 560 320",
   };
   function accessoryIcon(name, svg) {
     const vb = FACE_BOXES[name] || "132 -160 760 940";
@@ -410,88 +424,30 @@
         on:change={(e) => onAccessories(e.detail)}
       />
 
-      <!-- Accessory placement — auto-placed, nudge to taste -->
+      <!-- Direct canvas manipulation hint + compact reset (no slider wall!) -->
       {#if $iconState.accessories.length}
-        <div class="place">
-          <div class="place-head">
-            <span class="size-label">Placement</span>
+        <div class="place-callout">
+          <span class="place-tip">
+            Drag props right on the gremlin to move, resize, or tilt.
+          </span>
+          {#if placementAdjusted}
             <button
               type="button"
               class="btn btn-ghost btn-sm"
-              aria-label="Reset accessory placement"
-              on:click={() =>
+              aria-label="Reset accessory fit"
+              on:click={() => {
+                play("click");
                 setAccessoryPlacement({
                   accessoryScale: 1,
                   accessoryX: 0,
                   accessoryY: 0,
                   accessoryRotate: 0,
-                })}
+                });
+              }}
             >
-              reset
+              Reset fit
             </button>
-          </div>
-          <label class="morph-row">
-            <span>Size</span>
-            <input
-              type="range"
-              class="ds-range"
-              min="0.6"
-              max="1.6"
-              step="0.02"
-              value={$iconState.accessoryScale}
-              aria-valuetext={`${Math.round($iconState.accessoryScale * 100)}%`}
-              on:input={(e) =>
-                setAccessoryScale(parseFloat(e.currentTarget.value))}
-            />
-          </label>
-          <label class="morph-row">
-            <span>X</span>
-            <input
-              type="range"
-              class="ds-range"
-              min="-260"
-              max="260"
-              step="4"
-              value={$iconState.accessoryX}
-              aria-valuetext={`${$iconState.accessoryX}`}
-              on:input={(e) =>
-                setAccessoryPlacement({
-                  accessoryX: parseFloat(e.currentTarget.value),
-                })}
-            />
-          </label>
-          <label class="morph-row">
-            <span>Y</span>
-            <input
-              type="range"
-              class="ds-range"
-              min="-260"
-              max="260"
-              step="4"
-              value={$iconState.accessoryY}
-              aria-valuetext={`${$iconState.accessoryY}`}
-              on:input={(e) =>
-                setAccessoryPlacement({
-                  accessoryY: parseFloat(e.currentTarget.value),
-                })}
-            />
-          </label>
-          <label class="morph-row">
-            <span>Rotate</span>
-            <input
-              type="range"
-              class="ds-range"
-              min="-45"
-              max="45"
-              step="1"
-              value={$iconState.accessoryRotate}
-              aria-valuetext={`${$iconState.accessoryRotate}°`}
-              on:input={(e) =>
-                setAccessoryPlacement({
-                  accessoryRotate: parseFloat(e.currentTarget.value),
-                })}
-            />
-          </label>
+          {/if}
         </div>
       {/if}
 
@@ -541,16 +497,23 @@
 
     <div class="rule"></div>
 
-    <!-- ── STEP 3: TUNE BEHAVIOR ── -->
+    <!-- ── STEP 3: TUNE BEHAVIOR (collapsible so the panel stays light) ── -->
     <section class="block">
-      <div class="step-heading">
-        <span class="step-num" aria-hidden="true">3</span>
-        <span class="step-title">Tune the vibes</span>
-      </div>
-      <BehaviorSliders
-        {behavior}
-        on:change={(e) => setBehaviorOverrides(e.detail)}
-      />
+      <details class="vibe-fold">
+        <summary class="vibe-summary">
+          <span class="step-heading">
+            <span class="step-num" aria-hidden="true">3</span>
+            <span class="step-title">Motion &amp; blink vibes</span>
+          </span>
+          <span class="vibe-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="vibe-body">
+          <BehaviorSliders
+            {behavior}
+            on:change={(e) => setBehaviorOverrides(e.detail)}
+          />
+        </div>
+      </details>
     </section>
 
     <div class="rule"></div>
@@ -675,16 +638,7 @@
     gap: var(--sp-3); /* 12px */
   }
 
-  .size-label {
-    font-size: var(--text-label);
-    font-weight: var(--fw-label);
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
-    color: var(--color-ink-faint);
-  }
-
-  .morph,
-  .place {
+  .morph {
     display: flex;
     flex-direction: column;
     gap: var(--sp-2, 8px);
@@ -698,10 +652,51 @@
     letter-spacing: 0.09em;
     color: var(--color-ink-faint, #9a90ad);
   }
-  .place-head {
+  .place-callout {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--sp-2);
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    background: var(--color-card, #fbf1e4);
+    border: 2px solid rgba(30, 23, 20, 0.16);
+  }
+  .place-tip {
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--color-ink-muted);
+  }
+  .vibe-fold {
+    display: flex;
+    flex-direction: column;
+  }
+  .vibe-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    list-style: none;
+    padding: 2px 0;
+  }
+  .vibe-summary::-webkit-details-marker {
+    display: none;
+  }
+  .vibe-summary .step-heading {
+    margin-bottom: 0;
+  }
+  .vibe-chev {
+    font-size: 0.85rem;
+    font-weight: 900;
+    color: var(--color-ink-muted);
+    transition: transform 150ms ease;
+  }
+  .vibe-fold[open] .vibe-chev {
+    transform: rotate(180deg);
+  }
+  .vibe-body {
+    margin-top: var(--sp-3);
   }
   .morph-row {
     display: grid;

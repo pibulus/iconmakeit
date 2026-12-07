@@ -8,6 +8,7 @@ import { buildShapeContract, shapeBBox } from "$lib/shapeEngine.js";
 import { contractToRender } from "$lib/export.js";
 import {
   accessoryFitTransform,
+  autoAnchors,
   REFERENCE_ANCHORS,
 } from "$lib/components/mascot/anchors.js";
 import { getAccessory } from "$lib/components/mascot/accessories.js";
@@ -77,22 +78,12 @@ export function petTransparentSvg(cfg, uid = "p0") {
     });
   } else {
     const contractSvg = buildShapeContract(cfg.shape);
+    const bbox = shapeBBox(cfg.shape);
     raw = contractToRender(contractSvg, stops, {
       ink: INK,
       accessories: cfg.accessories,
       placement: cfg.placement,
-      anchors: shapeBBox(cfg.shape)
-        ? {
-            ...REFERENCE_ANCHORS,
-            scale: Math.max(
-              0.7,
-              Math.min(
-                1.25,
-                (shapeBBox(cfg.shape).maxX - shapeBBox(cfg.shape).minX) / 740,
-              ),
-            ),
-          }
-        : REFERENCE_ANCHORS,
+      anchors: bbox ? autoAnchors(bbox) : REFERENCE_ANCHORS,
     });
   }
 

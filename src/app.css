@@ -21,15 +21,16 @@
   --color-pink-bright: #e29bc9; /* soft rose */
   --color-pink-soft: rgba(226, 155, 201, 0.16);
   --color-pink-mist: rgba(226, 155, 201, 0.07);
-  --color-ink: #2b2440; /* ink with a violet undertone */
+  --color-ink: #1e1714; /* warm near-black — never harsh #000 */
   --color-ink-muted: #554c68;
   --color-ink-faint: #5d5470;
   --color-ink-ghost: #665d7a;
-  --color-white: #fffef7; /* warm near-white — never absolute #fff */
-  --color-white-glass: rgba(255, 254, 247, 0.62);
-  --color-white-solid: rgba(255, 254, 247, 0.94);
+  --color-white: #fffef7; /* warm paper near-white — never absolute #fff */
+  --color-card: #fbf1e4; /* creamy Soft Neo Toybrut card surface */
+  --color-white-glass: rgba(255, 254, 247, 0.72);
+  --color-white-solid: rgba(255, 254, 247, 0.96);
   --color-success: #257348;
-  --color-error: #a63c3a;
+  --color-error: #c84b6a; /* warm rose-coral — no maroon/brown */
   --color-pink-dark: #8a4a73; /* readable orchid for text */
   --color-lavender-pale: #f1edfa;
   --color-slider-track: linear-gradient(90deg, #ece7fb 0%, #f3dcec 100%);
@@ -104,6 +105,26 @@
 html,
 body {
   height: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 92, 219, 0.36) var(--color-cream);
+}
+
+/* Custom Soft Neo Toybrut scrollbars — never stock gray */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--color-cream);
+  border-radius: var(--radius-full);
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(124, 92, 219, 0.34);
+  border: 2px solid var(--color-cream);
+  border-radius: var(--radius-full);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(124, 92, 219, 0.56);
 }
 
 body {

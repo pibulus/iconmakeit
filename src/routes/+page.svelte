@@ -19,6 +19,7 @@
   import { browser } from "$app/environment";
 
   import ControlPanel from "$lib/components/panel/ControlPanel.svelte";
+  import AccessoryGizmo from "$lib/components/AccessoryGizmo.svelte";
   import AnimatedTitle from "$lib/components/AnimatedTitle.svelte";
   import Footer from "$lib/components/Footer.svelte";
   import ContributorModal from "$lib/components/ContributorModal.svelte";
@@ -31,7 +32,11 @@
     CHARACTERS,
     autoAnchors,
   } from "$lib/components/mascot";
-  import { iconState, shuffleState, gremlinizeState } from "$lib/iconState";
+  import {
+    iconState,
+    rollGremlin,
+    setAccessoryPlacement,
+  } from "$lib/iconState";
   import { isSupporter } from "$lib/supporterService.js";
   import { play, playBoop, playMutate, playHatch } from "$lib/soundService.js";
   import SoulStage from "$lib/soul/SoulStage.svelte";
@@ -46,19 +51,26 @@
   } from "$lib/soul/soul.js";
   import { imageColour } from "$lib/imageColour.js";
 
-  function handleShuffle() {
-    shuffleState();
+  function handleRollGremlin() {
+    rollGremlin();
     setEngineTheme($iconState.theme);
-    play("select");
+    playMutate();
+    mascot?.react?.(1.2);
     mascot?.pulse();
   }
 
-  function handleGremlinize() {
-    gremlinizeState();
-    setEngineTheme($iconState.theme);
-    playMutate();
-    mascot?.react?.(1.4);
-    mascot?.pulse();
+  function handleGizmoChange(e) {
+    if (e.detail) setAccessoryPlacement(e.detail);
+  }
+
+  function handleGizmoReset() {
+    play("click");
+    setAccessoryPlacement({
+      accessoryScale: 1,
+      accessoryX: 0,
+      accessoryY: 0,
+      accessoryRotate: 0,
+    });
   }
 
   // --- alive mode: feed the guy by dropping an image on the stage -------------
@@ -410,9 +422,25 @@
               accessoryY={$iconState.accessoryY}
               accessoryRotate={$iconState.accessoryRotate}
               behavior={$iconState.behavior}
-              ariaLabel="Your mascot"
+              ariaLabel="Your gremlin"
               on:activate={(e) => {
                 playBoop(e.detail?.side, $moodStore?.name);
+                pokeSoul();
+              }}
+            />
+            <AccessoryGizmo
+              {accessories}
+              scale={accessoryScale}
+              x={$iconState.accessoryX}
+              y={$iconState.accessoryY}
+              rotate={$iconState.accessoryRotate}
+              disabled={$alive}
+              on:change={handleGizmoChange}
+              on:commit={() => play("tick")}
+              on:reset={handleGizmoReset}
+              on:tap={() => {
+                playBoop(Math.random() < 0.5 ? "left" : "right", $moodStore?.name);
+                mascot?.pulse?.();
                 pokeSoul();
               }}
             />
@@ -427,20 +455,16 @@
       <SoulBubble />
     </div>
 
-    <!-- control strip: life toggle + surprise + gremlinize share one row;
-         the talk row / brain drawer appear below it while alive -->
+    <!-- control strip: life toggle + one unified gremlin roller -->
     <div class="stage-controls">
       <SoulStage>
-        <button type="button" class="btn" on:click={handleShuffle}>
-          <span aria-hidden="true">🎲</span> Surprise me
-        </button>
         <button
           type="button"
           class="btn"
-          on:click={handleGremlinize}
-          title="Crank up the wonk, eyes, and chaos"
+          on:click={handleRollGremlin}
+          title="Roll a fresh pocket gremlin with curated props"
         >
-          <span aria-hidden="true">👾</span> Gremlinize
+          <span aria-hidden="true">🎲</span> Roll gremlin
         </button>
       </SoulStage>
     </div>
@@ -448,8 +472,10 @@
     <p class="hint">
       {#if $alive}
         Poke, drag to stretch, talk, or drop an image to feed
+      {:else if accessories.length}
+        Tap to wiggle · drag props on canvas to move, resize, or tilt
       {:else}
-        Tap to make them wiggle
+        Tap to wiggle · add props to drag right on canvas
       {/if}
     </p>
 

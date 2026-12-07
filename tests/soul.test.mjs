@@ -112,6 +112,25 @@ const { melodyForPet, instrumentForCfg } =
 const { petSvgForConfig, petCardOgSvg } =
   await import("../src/lib/petRenderSvg.js");
 const { _normalizeText } = await import("../src/routes/api/soul/+server.js");
+const { FLEET_MASCOTS } = await import("../src/lib/soul/fleetRoster.js");
+const {
+  buildDemoFleetStats,
+  normalizeFleetStats,
+  classifyMood,
+  speechForFleetApp,
+} = await import("../src/lib/soul/fleetPulse.js");
+const { petTransparentSvg } = await import("../src/lib/petMiniSvg.js");
+const { getAccessory } = await import(
+  "../src/lib/components/mascot/accessories.js"
+);
+const { autoAnchors, accessoryFitTransform } = await import(
+  "../src/lib/components/mascot/anchors.js"
+);
+const { iconState, rollGremlin } = await import("../src/lib/iconState.js");
+const { get } = await import("svelte/store");
+const { GET: getFleetStats } = await import(
+  "../src/routes/api/fleet-stats/+server.js"
+);
 const { initWasm, Resvg } = await import("@resvg/resvg-wasm");
 const jsQrMod = await import("jsqr");
 const jsQR = jsQrMod.default || jsQrMod;
@@ -418,4 +437,130 @@ test("CSP parity across Netlify/node lanes and absolute pet OG meta URLs", () =>
   assert.match(petPage, /property="og:image" content=\{ogImageUrl\}/);
   assert.match(petPage, /property="og:image:alt"/);
   assert.match(petPage, /property="og:url" content=\{canonicalPetUrl\}/);
+});
+
+test("Fleet Sanctuary roster renders every MadeByPablo app mascot cleanly", () => {
+  assert.ok(FLEET_MASCOTS.length >= 14);
+  const domains = new Set();
+  for (let i = 0; i < FLEET_MASCOTS.length; i++) {
+    const m = FLEET_MASCOTS[i];
+    assert.ok(m.domain && !domains.has(m.domain));
+    domains.add(m.domain);
+    assert.match(m.url, /^https:\/\//);
+    assert.ok(decodePetConfig(m.petId), `Invalid petId for ${m.name}`);
+    const svg = petTransparentSvg(m.config, `fleet-${i}`);
+    assert.match(svg, /<svg\b/);
+    assert.match(svg, new RegExp(`id="petg-fleet-${i}"`));
+  }
+  for (const required of [
+    "talktype.app",
+    "ziplist.app",
+    "drshrink.app",
+    "corruptor.app",
+    "metaflush.app",
+    "metasplash.app",
+    "cryptkeep.app",
+    "promapper.app",
+    "qrbuddy.app",
+    "riffrap.app",
+    "daysay.app",
+    "spellbreak.app",
+    "hexbloop.app",
+    "stargram.app",
+  ]) {
+    assert.ok(domains.has(required), `Missing fleet app ${required}`);
+  }
+});
+
+test("fleetPulse normalizes live fleetcount payloads, detects spikes, and builds truthful bubbles", () => {
+  const raw = {
+    today: "2026-12-08",
+    sites: {
+      "talktype.app": {
+        total: 500,
+        first: "2026-07-01",
+        days: {
+          "2026-12-02": 3,
+          "2026-12-03": 2,
+          "2026-12-04": 4,
+          "2026-12-05": 3,
+          "2026-12-06": 2,
+          "2026-12-07": 4,
+          "2026-12-08": 14,
+        },
+        tz: { "Australia/Melbourne": 200 },
+        ref: { direct: 180 },
+        dwell: { "5m": 120 },
+      },
+      "metaflush.app": {
+        total: 40,
+        days: { "2026-12-06": 2 },
+      },
+    },
+  };
+  const norm = normalizeFleetStats(raw, "live");
+  assert.equal(norm.source, "live");
+  assert.equal(norm.apps["talktype.app"].today, 14);
+  assert.equal(norm.apps["talktype.app"].spike, true);
+  assert.equal(norm.apps["talktype.app"].mood, "buzzing");
+  assert.equal(norm.apps["talktype.app"].topTzPretty, "Melbourne");
+  assert.equal(norm.apps["talktype.app"].spark7.length, 7);
+  assert.equal(norm.apps["metaflush.app"].mood, "snoozing");
+  assert.equal(norm.summary.todayTotal, 14);
+  assert.equal(norm.summary.awakeCount, 1);
+
+  const talktype = FLEET_MASCOTS.find((m) => m.domain === "talktype.app");
+  const bubble = speechForFleetApp(talktype, norm.apps["talktype.app"]);
+  assert.match(bubble, /\+14 today/);
+  assert.match(bubble, /Melbourne/);
+
+  assert.equal(classifyMood({ today: 0, week: 0 }).mood, "hibernating");
+  assert.equal(classifyMood({ today: 2, week: 5 }).mood, "warm");
+
+  const demo = buildDemoFleetStats(new Date("2026-12-08T12:00:00Z"));
+  assert.equal(demo.source, "demo");
+  assert.ok(demo.summary.todayTotal > 0);
+});
+
+test("GET /api/fleet-stats degrades gracefully to demo telemetry when token is absent", async () => {
+  const prev = process.env.FLEETCOUNT_TOKEN;
+  delete process.env.FLEETCOUNT_TOKEN;
+  try {
+    const res = await getFleetStats({
+      url: new URL("https://iconmakeit.app/api/fleet-stats"),
+      request: { headers: new Headers() },
+      getClientAddress: () => "127.0.0.1",
+    });
+    assert.equal(res.source, "demo");
+    assert.ok(res.apps["talktype.app"]);
+  } finally {
+    if (prev !== undefined) process.env.FLEETCOUNT_TOKEN = prev;
+  }
+});
+
+test("rollGremlin produces curated non-colliding accessories with clean anchor fit", () => {
+  for (let i = 0; i < 40; i++) {
+    rollGremlin();
+    const s = get(iconState);
+    const hats = (s.accessories || []).filter(
+      (n) => getAccessory(n).slot === "hat",
+    );
+    assert.ok(
+      hats.length <= 1,
+      `rollGremlin stacked multiple hats: ${s.accessories.join(", ")}`,
+    );
+    assert.equal(s.accessoryScale, 1);
+    assert.equal(s.accessoryX, 0);
+    assert.equal(s.accessoryY, 0);
+    assert.equal(s.accessoryRotate, 0);
+  }
+
+  // Face-aligned accessories (monocle, pirate-patch) stay at scale 1 even on narrow shapes
+  const narrowAnchors = autoAnchors({
+    minX: 250,
+    minY: 110,
+    maxX: 774,
+    maxY: 910,
+  });
+  assert.equal(accessoryFitTransform(narrowAnchors, "faceCenter"), "");
 });
